@@ -7,6 +7,7 @@
 Claude Code skills that take a need from a loose description to a merged
 change, with review, QA and a single MR to the default branch — and a
 project template that gives any repo the structure those skills read.
+GitHub Copilot CLI gets the four method skills.
 
 Every script is standard-library Python and runs on Linux, macOS and
 Windows.
@@ -24,7 +25,10 @@ hard-wired stack, a Claude Code plugin. Thanks, Romain.
 
 ## Install
 
-skillhead is a Claude Code plugin; this repository is also its marketplace.
+skillhead is a plugin for Claude Code and for GitHub Copilot CLI; this
+repository is also its marketplace.
+
+### Claude Code
 
 ```
 /plugin install skillhead --marketplace cyberyon-official/skillhead
@@ -41,9 +45,30 @@ Optional: `claude plugin configure skillhead` sets `guarded_repos`, the
 `owner/repo` list where only the `/skillhead:issue` publisher may create
 issues.
 
-Requirements: Claude Code, `git`, Python ≥ 3.10, `gh` or `glab`. On
-Windows, Git for Windows — Claude Code runs hooks and its Bash tool under
-Git Bash.
+### GitHub Copilot CLI
+
+```sh
+copilot plugin marketplace add cyberyon-official/skillhead
+copilot plugin install skillhead@skillhead
+```
+
+Then invoke a skill by name in a session: `/skillhead:ponytail`.
+
+### Requirements
+
+| Platform | Skills | Needs |
+|---|---|---|
+| Claude Code | `initialize`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
+| GitHub Copilot CLI | `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git` |
+
+What differs on Copilot:
+
+| On Copilot | What you get instead |
+|---|---|
+| `issue`, `qa` and `loop-issues` are not packaged | Run them in Claude Code. |
+| `initialize` is not packaged | Run the generator by hand, from a clone of this repository, with Python ≥ 3.10: [Start a project](#start-a-project), "Without Claude". |
+| No skillhead hook or agent, and `guarded_repos` has no effect | Nothing to replace: the method skills need none. |
+| A project or personal skill of the same name hides skillhead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
 
 ## What's inside
 
@@ -57,10 +82,10 @@ Git Bash.
 
 | Path | Content |
 |---|---|
-| `.claude-plugin/` | `plugin.json` (manifest), `marketplace.json`, `icon.png` |
-| `skills/<name>/` | The seven skills; `skills/loop-issues/hooks/` holds the hook scripts |
+| `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
+| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills Copilot gets |
+| `skills/<name>/` | The skills; `skills/loop-issues/hooks/` holds the hook scripts |
 | `agents/` | The ten pinned agents, invoked as `skillhead:<name>` |
-| `hooks/hooks.json` | The plugin's PreToolUse hooks |
 | `bin/skillhead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillhead state tick <state.md>`) |
 
 `CONTEXT.md` defines the vocabulary the skills share (roles, contract, gates).

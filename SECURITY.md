@@ -8,8 +8,8 @@ around a guard; a private report gets a fix and a test before it is public.
 
 ## What the PreToolUse hooks are
 
-skillhead's hooks (`hooks/hooks.json`) run before Claude Code executes a
-tool call and may refuse it (exit 2). They are **guardrails for a
+skillhead's hooks (`.claude-plugin/hooks.json`) run before Claude Code
+executes a tool call and may refuse it (exit 2). They are **guardrails for a
 cooperative agent**: they stop an agent of the loop that, under time or
 budget pressure, takes a shortcut its brief forbids — skipping git hooks,
 running tests per lot, creating issues outside the reviewed `/issue` flow.

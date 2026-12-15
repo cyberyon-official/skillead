@@ -110,7 +110,7 @@ machine-enforced style. `⟦repo⟧` = only if the repo uses it.
 - Flag a qualifier prefix breaking a name family (`maxLatencyMs` beside `latencyMsMin`) → qualifiers last.
 - Flag a verb given a 2nd meaning; overloaded validate/build/resolve; synonym aliases.
 - Flag dishonest escape hatch (no `dangerous_`/`unsafe_`/`experimental_` prefix).
-- Flag a comment that fails the bug test ("which bug or misreading does a reader make without it?") — paraphrase of the code, choice-defense, restated type → delete, not rewrite (`coding-standards:style` § Comments). Judge the content; size/history/slop are machine-enforced (skip).
+- Flag a comment that fails the bug test ("which bug or misreading does a reader make without it?") — paraphrase of the code, choice-defense, restated type → delete, not rewrite. Judge the content; size/history/slop are machine-enforced (skip).
 - Flag a missing comment where the diff clearly learned something — a workaround, a fragile ordering, a non-obvious fallback — and didn't record it.
 - Flag rationale parked atop the function instead of on the statement it guards; a doc comment restating the signature.
 - Flag same rationale across 2+ comments (per codebase, not per file) → keep one, point to it.

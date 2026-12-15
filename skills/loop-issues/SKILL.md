@@ -178,7 +178,7 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
   dependency probes as `<dependency>=<command>` (IdP, CORS, port,
   seed). A value the launch pack lacks is a launch pack line to add
   in the next lot (§ Rules); meanwhile its step runs without it.
-- **Slot env hook** — the plugin's `hooks/hooks.json` registers
+- **Slot env hook** — the plugin's `.claude-plugin/hooks.json` registers
   `skillhead slot env` as a PreToolUse Bash hook: a command that
   names `…-worktrees/slot-<s>` (or `loop-<date>`), or runs from it, gets
   `<worktrees dir>/slot-<s>.env` (`loop-<date>.env`) sourced first (path written
