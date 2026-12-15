@@ -75,6 +75,9 @@ The repo's `.claude/skills/verify/SKILL.md`: gates, per-slot values, how to star
 **Profile**:
 The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes.
 
+**Project type**:
+What `/skillhead:initialize` configures a new project for: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). A project of several kinds takes the first that applies, in that order. It is not a surface `qa` tests.
+
 ### Distribution
 
 **Packaging**:

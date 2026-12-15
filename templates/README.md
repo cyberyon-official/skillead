@@ -9,8 +9,9 @@ python3 skills/initialize/new_project.py ../my-project --name "My project" --for
 python3 skills/initialize/new_project.py ../existing-project   # adds, never overwrites
 ```
 
-In Claude Code, `/skillhead:initialize` runs this generator with facts read
-from the repository, then fills the gate for the stack.
+In Claude Code and GitHub Copilot CLI, `/skillhead:initialize` runs this
+generator with facts read from the repository and the project type you
+choose, then fills the gate for the stack.
 
 | File | Role | Read by |
 |---|---|---|
