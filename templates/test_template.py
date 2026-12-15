@@ -219,11 +219,12 @@ class Template(unittest.TestCase):
 
     def test_old_adrs_have_a_way_back_to_green(self):
         dated, clean = "Since 2026-01-02, see #12.", "One reason."
+        malformed = "Supersedes: 0002\n\nSupersedes the earlier habit."
 
-        def write(target, number, status, body):
+        def write(target, number, status, body, title=" — X"):
             """Writes the ADR and its row in the index."""
             adr = target / "docs" / "adr"
-            (adr / f"{number}-x.md").write_text(f"# {number} — X\n\nStatus: {status}\n\n{body}\n", encoding="utf-8")
+            (adr / f"{number}-x.md").write_text(f"# {number}{title}\n\nStatus: {status}\n\n{body}\n", encoding="utf-8")
             rows = [row for row in (adr / "README.md").read_text(encoding="utf-8").splitlines()
                     if f"({number}-x.md)" not in row]
             rows.append(f"| [{number}]({number}-x.md) | X | {status} |")
@@ -238,7 +239,8 @@ class Template(unittest.TestCase):
             return output
 
         history, indexed = "test_rules_have_no_history", "test_adrs_are_indexed"
-        # label, ADRs, committed, correction ("edited" or "committed"), guard, words, ADRs the message asks for
+        # label, ADRs, committed, correction ("edited" or "committed"), guard or line it quotes, words,
+        # ADRs the message asks for
         for label, adrs, committed, correction, guard, words, fix in [
             ("two dated", [("0002", "Accepted", dated), ("0003", "Accepted", dated)], True, None,
              history, "supersede it",
@@ -258,6 +260,19 @@ class Template(unittest.TestCase):
              history, "correct it in place", [("0002", "Accepted", clean)]),
             ("proposed", [("0002", "Proposed", dated)], True, None,
              history, "correct it in place", [("0002", "Proposed", clean)]),
+            ("malformed line", [("0002", "Accepted", "Supersedes: 0001")], True, "edited", indexed,
+             "its body is frozen",
+             [("0002", "Superseded by 0003", "Supersedes: 0001"),
+              ("0003", "Accepted", f"Supersedes 0002\n\n{clean}")]),
+            ("malformed title", [("0002", "Superseded by 0003", clean),
+                                 ("0003", "Accepted", "Supersedes 0002", ": X")], True, None, indexed,
+             "Correct it in place. But an ADR already committed as Accepted is frozen: leave its text, supersede it.",
+             [("0003", "Superseded by 0004", "Supersedes 0002", ": X"),
+              ("0004", "Accepted", f"Supersedes 0003\n\n{clean}")]),
+            ("malformed link", [("0002", "Superseded by 0003", clean), ("0003", "Accepted", malformed)], True, None,
+             "Supersedes: 0002", "supersede it too",
+             [("0002", "Superseded by 0004", clean), ("0003", "Superseded by 0004", malformed),
+              ("0004", "Accepted", f"Supersedes 0002, 0003\n\n{clean}")]),
         ]:
             with self.subTest(start=label):
                 target = self.tmp / label.replace(" ", "-")
@@ -276,7 +291,7 @@ class Template(unittest.TestCase):
                     self.assertIsNotNone(printed, output)
                     subprocess.run(["git", "checkout", printed[1], "--", printed[2]],
                                    cwd=target, check=True, capture_output=True)
-                    red(target, history, "supersede it")
+                    red(target, "is frozen: leave its text", "supersede it")
                 for adr in fix:
                     write(target, *adr)
                 check = guards(target)
