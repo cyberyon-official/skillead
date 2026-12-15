@@ -26,10 +26,12 @@ from the repository, then fills the gate for the stack.
 | `ci/gates.json` + `ci/check.py` | Merge gate: the stack's steps, then the guards | humans, CI, the loop's closing |
 | `ci/guards/` | Architecture tests on the repo itself | `ci/check.py` |
 
-Guards provided (generic): `CLAUDE.md` under 5 kB, pointers that exist, no
-date or issue/MR number in the rules, guide index up to date, checklist
-numbered without gaps, unique vocabulary terms, numbered and indexed
-ADRs, and a test of the gate runner itself. `ci/guards/_repo.py`
+Guards provided (generic): `CLAUDE.md` under 5 kB, pointers that exist
+(numbered ADRs aside), no date or issue/MR number in the rules and ADRs,
+guide index up to date, checklist numbered without gaps, unique
+vocabulary terms, ADRs numbered, indexed with their status, frozen
+once accepted and linked both ways when superseded, and a test of the
+gate runner itself. `ci/guards/_repo.py`
 documents the pattern for a project's own architecture tests
 (occurrences counted, exceptions listed with their reason).
 

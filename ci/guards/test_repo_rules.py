@@ -1,5 +1,6 @@
 """Guards on the repo's own docs — the rules CLAUDE.md states, checked by machine."""
 import re
+import subprocess
 import unittest
 
 from _repo import ROOT, exists, files, path_like, prose_lines, read, rel
@@ -9,13 +10,21 @@ CLAUDE_MD_CEILING = 5000  # bytes
 # Docs that hold rules: they speak in the present, history lives in Git.
 RULE_DOCS = ["CLAUDE.md", "AGENTS.md", "CODING_STANDARDS.md", "CONTEXT.md", "PRODUCT.md", "DESIGN.md",
              "docs/agents/**/*.md", "docs/ux-writing/**/*.md", "docs/review-checklist.md",
-             "docs/testing.md", "docs/tests-e2e.md"]
+             "docs/testing.md", "docs/tests-e2e.md", "docs/adr/*.md"]
 HISTORY = [
     (re.compile(r"\b\d{4}-\d{2}-\d{2}\b"), "date"),
     (re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b"), "date"),
     (re.compile(r"(?<![\w&/])[#!]\d+\b"), "issue or MR number"),
     (re.compile(r"\b(MR|PR|merge request|pull request)\s*#?\d+\b", re.I), "MR number"),
 ]
+
+
+def git(*args):
+    """Output of git at the repo root, empty on failure."""
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+    except OSError:
+        return ""
 
 
 class ClaudeMd(unittest.TestCase):
@@ -38,7 +47,8 @@ class ClaudeMd(unittest.TestCase):
                         if path and not exists(path):
                             missing.append(f"{name}:{number}: {path}")
         for path in files("**/*.md"):
-            if ".git" in path.parts:
+            # An accepted ADR is frozen, dead links included.
+            if ".git" in path.parts or re.match(r"docs/adr/\d{4}-", rel(path)):
                 continue
             for number, line in prose_lines(path.read_text(encoding="utf-8")):
                 for target in re.findall(r"\]\(([^)#\s]+)", line):
@@ -90,11 +100,36 @@ class Adrs(unittest.TestCase):
         numbers = [int(p.name[:4]) for p in adrs]
         self.assertEqual(numbers, list(range(1, len(adrs) + 1)), "ADR numbers run from 0001 without gaps")
         index = read("docs/adr/README.md") if exists("docs/adr/README.md") else ""
+        superseded, supersedes = set(), set()  # (old, new) pairs, as each side tells them
         for path in adrs:
             text = path.read_text(encoding="utf-8")
             self.assertTrue(text.startswith(f"# {path.name[:4]} "), f"{rel(path)}: title starts with its number")
-            self.assertRegex(text, r"(?m)^Status: ", f"{rel(path)}: has a \"Status:\" line")
-            self.assertIn(path.name, index, f"{rel(path)}: missing from docs/adr/README.md")
+            line = re.search(r"(?m)^Status: (.*)", text)
+            self.assertTrue(line, f"{rel(path)}: has a \"Status:\" line")
+            status = line.group(1)
+            self.assertRegex(status, r"^(Proposed|Accepted|Superseded by \d{4})$",
+                             f"{rel(path)}: status is Proposed, Accepted or Superseded by NNNN")
+            self.assertRegex(index, rf"(?m)^\|.*{re.escape(path.name)}\).*\| *{status} *\| *$",
+                             f"{rel(path)}: its row in docs/adr/README.md ends with its status")
+
+            # Not HEAD: a committed edit is already in it.
+            accepted = git("log", "--reverse", "-G", "^Status: Accepted", "--format=%H", "--", rel(path)).split()
+            if accepted:
+                self.assertNotEqual(status, "Proposed", f"{rel(path)}: was accepted, never goes back to Proposed")
+                body, frozen = (re.sub(r"(?m)^Status: .*", "", version, count=1)
+                                for version in (text, git("show", f"{accepted[0]}:./{rel(path)}")))
+                self.assertEqual(body, frozen,
+                                 f"{rel(path)}: accepted, its body is frozen: restore it, then supersede it")
+
+            number = path.name[:4]
+            if status.startswith("Superseded by "):
+                superseded.add((number, status[-4:]))
+            for line in re.findall(r"(?m)^Supersedes\b.*", text):
+                self.assertRegex(line, r"^Supersedes \d{4}(, \d{4})*$",
+                                 f"{rel(path)}: a \"Supersedes\" line reads Supersedes NNNN[, NNNN]")
+                supersedes.update((old, number) for old in re.findall(r"\d{4}", line))
+        self.assertEqual(superseded, supersedes,
+                         "(old, new) pairs: \"Superseded by\" in the old ADR, \"Supersedes\" in the new one")
 
 
 if __name__ == "__main__":
