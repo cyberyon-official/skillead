@@ -1,7 +1,7 @@
 ---
 name: loop-contract-reviewer
 description: Opus reviewer of the loop-issues contract — rounds before any code (cap 3), judges shapes, reuse and scope against the issue and the repo per CONTRACT-REVIEW.md. Read-only, no MCP, never a forge.
-tools: Read, Grep, Glob, Bash, Write, Skill
+tools: Read, Grep, Glob, Bash, Write, Skill, execute
 model: claude-opus-5-5
 effort: medium
 maxTurns: 250

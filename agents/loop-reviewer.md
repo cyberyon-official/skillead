@@ -1,7 +1,7 @@
 ---
 name: loop-reviewer
 description: Read-only opus reviewer for the loop-issues review pass — lean bootstrap, no MCP servers. Judges the round pack against the issue and the repo, writes the needed shapes before the diff, files unpaid shapes; git read-only allowed, never a forge.
-tools: Read, Grep, Glob, Bash, Write, Skill
+tools: Read, Grep, Glob, Bash, Write, Skill, execute
 model: claude-opus-5-5
 effort: medium
 maxTurns: 250

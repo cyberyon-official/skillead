@@ -7,8 +7,8 @@
 Claude Code skills that take a need from a loose description to a merged
 change, with review, QA and a single MR to the default branch — and a
 project template that gives any repo the structure those skills read.
-GitHub Copilot CLI gets the issue and qa workflows and the four method
-skills.
+GitHub Copilot CLI gets the issue, loop and qa workflows and the four
+method skills.
 
 Every script is standard-library Python and runs on Linux, macOS and
 Windows.
@@ -74,23 +74,24 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 | Platform | Skills | Needs |
 |---|---|---|
 | Claude Code | `initialize`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `issue`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, a signed-in `gh` or `glab`. For `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` on a web UI, the `chrome-devtools` MCP server. |
+| GitHub Copilot CLI | `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `loop-issues`, a signed-in `gh` or `glab`. For `loop-issues`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `loop-issues` on a web UI, the `chrome-devtools` MCP server. |
 
 What differs on Copilot:
 
 | On Copilot | What you get instead |
 |---|---|
-| `loop-issues` is not packaged | Run it in Claude Code. |
+| `loop-issues` has no watchdog: nothing restarts a loop that went quiet, or one whose pause has ended | Type `continue`. Before you leave it alone, type `/every 20m continue the loop`. |
+| `loop-issues` works outside the project folder and runs many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
+| A role has no limit on its number of turns | The loop still flags a phase that passes its time budget. |
 | `qa` has no `/run` skill to fall back on when the project has no usable launch pack | It asks you how to launch the app. Give the target with the command, or fill in `.claude/skills/verify/SKILL.md`. |
-| `qa` does not start from `copilot -p "/skillhead:qa"`: Copilot passes the command on as plain text | Type it in a session. |
+| `qa` and `loop-issues` do not start from `copilot -p "/skillhead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
+| On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
 | `initialize` is not packaged | Run the generator by hand, from a clone of this repository, with Python ≥ 3.10: [Start a project](#start-a-project), "Without Claude". |
 | `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
-| On Windows, the issue-creation guard misses some PowerShell forms: a command inside `try { … }`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a path ending in a backslash before the command, a repository set through `$env:GH_REPO` | Those creations can pass. For a strict limit, restrict who can create issues on the forge. |
-| The guards on user questions and role spawning do not run | By default they refuse only during `loop-issues`, which Copilot does not get. If your project adds roles to `guarded_agents`, their prompts are not checked on Copilot. |
-| On Windows, the issue scoper and reviewer have no shell | They read the briefing and the template with Copilot's file viewer. |
-| Those two roles can also edit a file, not only write one: Copilot grants both together | Their instructions limit them to the drafts folder. |
-| A role may run on your session's model instead of Opus: your plan lacks it, the session is on Auto, or Copilot does not recognise the name | Pick Opus with `/model` before you start. |
+| On Windows, the guards miss some PowerShell forms, for example: a command inside `try { … }`, a program started with `Start-Process`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`). They also take some commands that only name a test tool, such as `(Get-Content vitest.config.ts).Count`, for a test run | The missed commands can pass. For a strict limit, use the forge's permissions and branch protection. A builder whose read is refused reads with `cat` or `grep` through Git Bash; a command made of plain reads alone passes. |
+| A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |
+| A role may run on your session's model instead of the one it names (Opus; Sonnet for the loop's shipper and mechanic): your plan lacks it, the session is on Auto, or Copilot does not recognise the name | Pick Opus with `/model` before you start. `loop-issues` stops at once when the session itself is not on Opus 5.5, as on Claude Code. |
 | A role's effort level is ignored | It follows the session's. |
 | A project or personal skill of the same name hides skillhead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
 
@@ -107,7 +108,7 @@ What differs on Copilot:
 | Path | Content |
 |---|---|
 | `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
-| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run the issue-creation guard there |
+| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run Claude Code's hooks there |
 | `skills/<name>/` | The skills; `skills/loop-issues/hooks/` holds the hook scripts |
 | `agents/` | The ten pinned agents, invoked as `skillhead:<name>` |
 | `bin/skillhead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillhead state tick <state.md>`) |
