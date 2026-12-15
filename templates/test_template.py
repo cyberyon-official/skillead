@@ -22,6 +22,11 @@ def guards(target):
                           capture_output=True, text=True, encoding="utf-8")
 
 
+def save(target):
+    subprocess.run("git add -A && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false"
+                   " commit -q --no-verify -m save", shell=True, cwd=target, check=True, capture_output=True)
+
+
 class Template(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -117,15 +122,13 @@ class Template(unittest.TestCase):
     def test_guards_hold_the_adr_lifecycle(self):
         target = self.tmp / "adrs"
         generate(target)
-        save = ("git add -A && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false"
-                " commit -q --no-verify -m save")
         adr = target / "docs" / "adr"
         first, second, third, index = "0001-record-architecture-decisions.md", "0002-b.md", "0003-c.md", "README.md"
 
         (adr / second).write_text("# 0002 — B\n\nStatus: Accepted\n\nSee [gone](gone.md).\n", encoding="utf-8")
         with open(adr / index, "a", encoding="utf-8") as f:
             f.write(f"| [0002]({second}) | B | Accepted |\n")
-        subprocess.run(save, shell=True, cwd=target, check=True, capture_output=True)
+        save(target)
         check = guards(target)
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
@@ -160,16 +163,81 @@ class Template(unittest.TestCase):
                 self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
                 self.assertIn(message, check.stdout + check.stderr)
 
-        subprocess.run(save, shell=True, cwd=target, check=True, capture_output=True)
+        save(target)
         check = guards(target)
         self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
         text = (adr / first).read_text(encoding="utf-8")
         (adr / first).write_text(text.replace("Agents and humans", "Humans"), encoding="utf-8")
-        subprocess.run(save, shell=True, cwd=target, check=True, capture_output=True)
+        save(target)
         check = guards(target)
         self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
         self.assertIn(f"{first}: accepted, its body is frozen", check.stdout + check.stderr)
+
+    def test_old_adrs_have_a_way_back_to_green(self):
+        dated, clean = "Since 2026-01-02, see #12.", "One reason."
+
+        def write(target, number, status, body):
+            """Writes the ADR and its row in the index."""
+            adr = target / "docs" / "adr"
+            (adr / f"{number}-x.md").write_text(f"# {number} — X\n\nStatus: {status}\n\n{body}\n", encoding="utf-8")
+            rows = [row for row in (adr / "README.md").read_text(encoding="utf-8").splitlines()
+                    if f"({number}-x.md)" not in row]
+            rows.append(f"| [{number}]({number}-x.md) | X | {status} |")
+            (adr / "README.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+        def red(target, guard, words):
+            check = guards(target)
+            output = check.stdout + check.stderr
+            self.assertEqual(check.returncode, 1, output)
+            self.assertIn(guard, output)
+            self.assertIn(words, output)
+            return output
+
+        history, indexed = "test_rules_have_no_history", "test_adrs_are_indexed"
+        # label, ADRs, committed, correction ("edited" or "committed"), guard, words, ADRs the message asks for
+        for label, adrs, committed, correction, guard, words, fix in [
+            ("two dated", [("0002", "Accepted", dated), ("0003", "Accepted", dated)], True, None,
+             history, "supersede it",
+             [("0002", "Superseded by 0004", dated), ("0003", "Superseded by 0004", dated),
+              ("0004", "Accepted", f"Supersedes 0002, 0003\n\n{clean}")]),
+            ("corrected", [("0002", "Accepted", dated)], True, "edited", indexed, "its body is frozen",
+             [("0002", "Superseded by 0003", dated), ("0003", "Accepted", f"Supersedes 0002\n\n{clean}")]),
+            ("correction committed", [("0002", "Accepted", dated)], True, "committed", indexed, "its body is frozen",
+             [("0002", "Superseded by 0003", dated), ("0003", "Accepted", f"Supersedes 0002\n\n{clean}")]),
+            ("frozen without its line", [("0002", "Superseded by 0003", clean), ("0003", "Accepted", clean)], True,
+             None, indexed, "supersedes both",
+             [("0002", "Superseded by 0004", clean), ("0003", "Superseded by 0004", clean),
+              ("0004", "Accepted", f"Supersedes 0002, 0003\n\n{clean}")]),
+            ("uncommitted without its line", [("0002", "Superseded by 0003", clean), ("0003", "Accepted", clean)],
+             False, None, indexed, "add it", [("0003", "Accepted", f"Supersedes 0002\n\n{clean}")]),
+            ("accepted, uncommitted", [("0002", "Accepted", dated)], False, None,
+             history, "correct it in place", [("0002", "Accepted", clean)]),
+            ("proposed", [("0002", "Proposed", dated)], True, None,
+             history, "correct it in place", [("0002", "Proposed", clean)]),
+        ]:
+            with self.subTest(start=label):
+                target = self.tmp / label.replace(" ", "-")
+                generate(target)
+                for adr in adrs:
+                    write(target, *adr)
+                if committed:
+                    save(target)
+                if correction:
+                    write(target, "0002", "Accepted", clean)
+                if correction == "committed":
+                    save(target)
+                output = red(target, guard, words)
+                if correction:
+                    printed = re.search(r'git checkout ([0-9a-f]+) -- "(.+)"', output)
+                    self.assertIsNotNone(printed, output)
+                    subprocess.run(["git", "checkout", printed[1], "--", printed[2]],
+                                   cwd=target, check=True, capture_output=True)
+                    red(target, history, "supersede it")
+                for adr in fix:
+                    write(target, *adr)
+                check = guards(target)
+                self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
     def test_repo_and_template_share_the_adr_rules(self):
         project = REPO / "templates" / "project"
