@@ -30,6 +30,42 @@ Three leading words govern the run:
 - **merciless** — the posture of the two assault agents: assume the feature is
   broken and hunt for the proof.
 
+## On GitHub Copilot CLI only
+
+On any other platform, skip this section. On GitHub Copilot CLI, it
+completes the parts it names:
+
+- **Stop and ask** — only a message the user writes is an answer. With no
+  answer or an automatic one (the user is "not available", "work
+  autonomously"), launch nothing and end there.
+- **Run dir** — no scratchpad there: create it in the system's temporary
+  directory, never in a folder of the repository.
+- **Launch** — only when this run launches an app that listens on a port,
+  once the run dir exists. A target the user hands in is used as it is; a
+  CLI or TUI target skips this bullet and the next. From the project's
+  directory, instead of a background shell:
+  `skillhead slot qa-up <run-dir>/qa-stack.md <run-dir>/app.log '<launch command>' <port>…`,
+  with every port the launch pack or the user gives; none known: **stop and
+  ask**. Several processes go in that one
+  command, `<first> & <second> & wait`: without `wait`, a process that ends
+  early could leave the others out of reach of the stop.
+  `skillhead` is not on the `PATH`: it is `bin/skillhead` in the plugin, two
+  folders above this skill's. Run it with `bash`; in PowerShell:
+  `& "$(git --exec-path)/../../../bin/bash.exe" "<plugin>/bin/skillhead" slot …`,
+  each quote inside the launch command a doubled single quote
+  (`'A=''b c'' npm run dev'`): Windows PowerShell drops inner double quotes.
+  Single quotes stop `$` from expanding: leave such a value unquoted
+  (`'PORT=$P npm run dev'`).
+  Exit 2 names a port already held, by an app this run did not start:
+  **stop and ask**.
+- **Stop** — on every exit, before the verdict, the same way:
+  `skillhead slot qa-down <run-dir>/qa-stack.md`. It cannot reach what the
+  launch command handed to another program, as `docker compose up` does:
+  first stop what this run started there with that program's own command
+  (`docker compose stop <service>…`). Copilot's own stop command
+  and the end of the session leave the app running. Exit 2 names a port
+  still held: write it in the report, end no process by its port.
+
 ## Phase 1 — Scope
 
 1. **Get a target.** Prefer one handed in by the caller (URL, base API URL,
