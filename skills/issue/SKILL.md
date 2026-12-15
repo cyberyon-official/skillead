@@ -44,6 +44,25 @@ report into the conversation, except the draft body at step 3.
 language. The recon agent writes it on first run and reads it on later
 ones.
 
+## On GitHub Copilot CLI only
+
+On any other platform, skip this section. On GitHub Copilot CLI, it
+completes the parts it names:
+
+- **Session cache** — no scratchpad there: create a new folder in the
+  system's temporary directory and use it as `<scratchpad>`, never a
+  folder of the repository.
+- **Step 1** — the recon agent is a `general-purpose` agent with
+  `model: "claude-opus-5.5"`.
+- **Step 3** — after each printed draft, end your turn and wait. Only a
+  message the user writes after the latest one is a go. A refusal,
+  no answer, an automatic answer (the user is "not available" or "away",
+  "work autonomously") or an unattended run is not a go: stop, give the
+  draft's path, publish nothing.
+- **Step 4** — also hand the publisher the path of this `SKILL.md`: its
+  instructions name it through `${CLAUDE_PLUGIN_ROOT}`, which Copilot
+  does not fill in.
+
 ## Steps
 
 ### 0. Guard
@@ -110,7 +129,8 @@ then « otherwise: » the alternative. No IDs, no field names, no jargon;
 skip the minor ones. Never ask about `ready-for-agent`: it is always
 set. None → say so. The user
 edits or accepts in chat; apply edits to the draft file without
-re-scoping what was accepted. Nothing is created before this go.
+re-scoping what was accepted, then print the amended draft in full and
+wait for the user's go again. Nothing is created before this go.
 
 ### 4. Publish — opus, one agent
 
