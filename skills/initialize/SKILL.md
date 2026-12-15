@@ -12,27 +12,37 @@ disable-model-invocation: true
 # /skillhead:initialize
 
 `new_project.py`, next to this file, is the only thing that writes the template; this skill runs
-it with the right facts and fills in what a script cannot guess. It never
-overwrites a file and never commits.
+it with the right facts and fills in what a script cannot guess. The script never
+overwrites a file; an existing file changes only through an edit the user
+approved. Nothing is committed.
 
 ## On GitHub Copilot CLI only
 
 On any other platform, skip this section. On GitHub Copilot CLI, it
 completes the parts it names:
 
-- **Steps 1 and 2** — only what the user writes or picks is an answer or an
-  approval. After the dry run, end your turn and wait: only a message the
-  user writes after it is the go. A refusal, no answer, an automatic answer
-  (the user is "not available" or "away", "work autonomously") or an
-  unattended run is neither: stop, write nothing.
+- **Steps 1 to 3** — only what the user writes or picks is an answer or an
+  approval. After the dry run, and after a proposal, end your turn and wait:
+  only a message the user writes after it is the go, for what you had shown.
+  A refusal to go on, no answer, an automatic answer (the user is "not
+  available" or "away", "work autonomously") or an unattended run is neither:
+  stop, write nothing. Declining files or edits, even all of them, is an
+  answer: leave those as they are and go on with the workflow.
 - **`skillhead new_project`** — not on the `PATH` there: run
   `python3 <this skill's folder>/new_project.py` instead (`python` or
   `py -3` on Windows), with the same arguments.
 
 ## 1. Gather the facts
 
-Target: the `dir` argument, else the current working directory. For each
-fact the user did not pass, infer it and show where it came from:
+Target: the `dir` argument, else the current working directory.
+
+**Already set up**: the target's `CLAUDE.md` has an `## Agent loop` section.
+Read the mode, the forge and the default branch from that section and the
+name from the file's title, unless the user passed them. Ask only for one you
+cannot read there, and never for the type. Skip the table below.
+
+Otherwise it is a first setup. For each fact the user did not pass, infer it
+and show where it came from:
 
 | Fact | Source, in order |
 |---|---|
@@ -45,14 +55,36 @@ fact the user did not pass, infer it and show where it came from:
 ## 2. Preview, then write
 
 1. Run `skillhead new_project <dir> <flags> --dry-run` and show the user the
-   facts, the project type among them, the files it would write and the ones
-   it keeps.
-2. On their go-ahead, run the same command without `--dry-run`.
-3. For each kept file, compare it with `templates/project/` in the plugin and
-   propose the missing parts as an edit the user approves. A kept
-   `CLAUDE.md` gets the pointer table merged in, never replaced.
+   facts, the project type among them on a first setup, the files it would
+   write, and the existing ones, identical or different. Already set up: if
+   `DESIGN.md` or `.claude/loop-issues.json` is absent, say that it comes
+   back without a project type unless the user gives one (`--type`).
+2. First setup: on their go-ahead, run the same command without `--dry-run`.
+   Already set up: the user chooses among the files it would write. Leave
+   out the numbered ADRs from `0001` on: the project may have removed them.
+   Run the same command without `--dry-run`, with one `--only <path>` per
+   accepted file; if there is none, do not run it. Either way, go on to the
+   comparison.
+3. Compare each file listed as different, and no other, with its version in
+   `templates/project/` in the plugin, reading each `{{…}}` there as the fact
+   it stands for. Edit a file only once the user approved its proposal; a
+   refused one leaves the file as it is.
+
+   | File | What to do |
+   |---|---|
+   | `ci/check.py`, the template's own files in `ci/guards/`, `docs/adr/0000-template.md` | Show every line the template's version adds, changes or removes, and propose that version. |
+   | `ci/gates.json`, `CONTEXT.md`, `PRODUCT.md`, `DESIGN.md`, `README.md`, `.claude/loop-issues.json`, numbered ADRs from `0001` on | Say that they differ and are the project's. Propose nothing here; on a first setup only, "Fill the gate for the stack" may propose to fill `ci/gates.json` and `.claude/loop-issues.json`. |
+   | Any other | Show the missing, changed and extra parts, and propose an edit that keeps the project's own text, ADR index rows included, unless the user asks to remove it. Never add a pointer to an absent file. `CLAUDE.md` is merged, never replaced. |
 
 ## 3. Fill the gate for the stack
+
+Fill in without asking only the files below that the generator wrote in
+step 2. For one that already existed:
+
+- first setup: propose the filling, and edit the file only once the user
+  approved it;
+- project already set up: leave it as it is. If the generator wrote none of
+  the files below, go to step 4.
 
 Detect the stack from its manifests (`package.json` and its lockfile,
 `pyproject.toml`, `Cargo.toml`, `go.mod`, `pom.xml` / `build.gradle*`,
@@ -67,14 +99,15 @@ Detect the stack from its manifests (`package.json` and its lockfile,
 - **`.claude/loop-issues.json`**: add the stack's test runners to
   `test_patterns_extra` when the defaults miss them.
 
-Run each gate command once before writing it in. One that fails is reported
-to the user, not written.
+Run each gate command once before writing or proposing it. One that fails is
+reported to the user, not written.
 
 ## 4. Check and hand over
 
 Run `python3 ci/check.py` in the target (`python` or `py -3` on Windows) and
-report its result. Then list what only the user can write, each with one
-line on what it holds:
+report its result. Then list what only the user can write (on a project
+already set up, only those the generator just wrote), each with one line on
+what it holds:
 
 - `CONTEXT.md` — the domain vocabulary;
 - `PRODUCT.md` — users, needs, product rules;

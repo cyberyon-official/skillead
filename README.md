@@ -87,7 +87,7 @@ What differs on Copilot:
 | `initialize`, `qa` and `loop-issues` do not start from `copilot -p "/skillhead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
-| `initialize` reads its generator outside the project folder, and Copilot asks before the dry run and again before the write | Allow both. If you deny one, nothing is written. |
+| `initialize` reads its generator and the template files it compares outside the project folder, and Copilot asks before the dry run, before the write and before it reads those files | Allow them. If you deny the dry run or the write, the generator writes nothing. |
 | `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
 | On Windows, the guards miss some PowerShell forms, for example: a command inside `try { … }`, a program started with `Start-Process`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`). They also take some commands that only name a test tool, such as `(Get-Content vitest.config.ts).Count`, for a test run | The missed commands can pass. For a strict limit, use the forge's permissions and branch protection. A builder whose read is refused reads with `cat` or `grep` through Git Bash; a command made of plain reads alone passes. |
 | A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |
@@ -128,6 +128,12 @@ project type (`web`, `app` or `headless`) unless you gave it, previews what
 it will write, never overwrites a file, fills `ci/gates.json` and the
 toolchain guide for the detected stack, runs the merge gate, and leaves the
 commit to you.
+
+After a plugin update, run `/skillhead:initialize` again in each project: it
+shows how the project differs from the current template, proposes the absent
+files and an edit for each file that differs, and applies only what you
+accept. It proposes no change to the project's own files: gate list,
+glossary, product and design docs, README, hook profile, numbered ADRs.
 
 Without Claude Code or Copilot CLI, the generator alone does the first step:
 

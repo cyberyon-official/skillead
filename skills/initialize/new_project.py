@@ -3,15 +3,17 @@
 
   python3 skills/initialize/new_project.py <dir> [--name NAME] [--forge github|gitlab]
                          [--type web|app|headless] [--mode draft|automerge]
-                         [--default-branch main] [--no-git] [--dry-run]
+                         [--default-branch main] [--only PATH]... [--no-git] [--dry-run]
 
 <dir> absent or empty → a new project (git init on --default-branch).
 <dir> holding files → the structure is added beside them: an existing
-file is never overwritten, it is listed so you merge it by hand.
+file is never overwritten, it is listed as identical to the template or
+different from it. Rerun with the same options after a plugin update:
+absent files are written, or only those named with --only.
 Stack-agnostic: fill ci/gates.json, docs/agents/toolchain.md and
 .claude/skills/verify/SKILL.md for the project's stack afterwards —
 /skillhead:initialize does it with you. --dry-run lists what would be
-written and kept, and changes nothing.
+written and what is already there, and changes nothing.
 """
 import argparse
 import json
@@ -38,6 +40,8 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+    paths = [src.relative_to(TEMPLATE).as_posix() for src in sorted(TEMPLATE.rglob("*"))
+             if not src.is_dir() and "__pycache__" not in src.parts]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dir")
     ap.add_argument("--name")
@@ -48,6 +52,8 @@ def main(argv=None):
                          " headless (API, plain CLI, library, jobs) makes DESIGN.md say 'No interface'")
     ap.add_argument("--mode", choices=["draft", "automerge"], default="draft")
     ap.add_argument("--default-branch", default="main")
+    ap.add_argument("--only", action="append", choices=paths, metavar="PATH",
+                    help="of the absent files, write only this one; repeatable")
     ap.add_argument("--no-git", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
@@ -58,30 +64,26 @@ def main(argv=None):
               "DEFAULT_BRANCH": a.default_branch}
     skip = {path for forge, path in FORGE_CI.items() if forge != a.forge}
 
-    written, kept = [], []
-    for src in sorted(TEMPLATE.rglob("*")):
-        relative = src.relative_to(TEMPLATE).as_posix()
-        if src.is_dir() or relative in skip or "__pycache__" in src.parts:
+    written, identical, different = [], [], []
+    for relative in paths:
+        if relative in skip:
             continue
+        text = (TEMPLATE / relative).read_text(encoding="utf-8")
+        if a.type == "web" and relative == ".claude/loop-issues.json":
+            frontend = json.loads(WEB_PROFILE.read_text(encoding="utf-8"))["frontend"]
+            text = text.replace('"frontend": ""', f'"frontend": {json.dumps(frontend)}')
+        elif a.type == "headless" and relative == "DESIGN.md":
+            text = text.split("\n", 1)[0] + "\n\nNo interface.\n"
+        text = render(text, values)
         dst = target / relative
         if dst.exists():
-            kept.append(relative)
-            continue
-        written.append(relative)
-        if a.dry_run:
-            continue
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            text = src.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            shutil.copy2(src, dst)
-        else:
-            if a.type == "web" and relative == ".claude/loop-issues.json":
-                frontend = json.loads(WEB_PROFILE.read_text(encoding="utf-8"))["frontend"]
-                text = text.replace('"frontend": ""', f'"frontend": {json.dumps(frontend)}')
-            elif a.type == "headless" and relative == "DESIGN.md":
-                text = text.split("\n", 1)[0] + "\n\nNo interface.\n"
-            dst.write_bytes(render(text, values).encode("utf-8"))
+            same = dst.is_file() and dst.read_text(encoding="utf-8", errors="replace") == text
+            (identical if same else different).append(relative)
+        elif not a.only or relative in a.only:
+            written.append(relative)
+            if not a.dry_run:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(text.encode("utf-8"))
 
     if fresh and not a.no_git and not a.dry_run and shutil.which("git") and not (target / ".git").exists():
         subprocess.run(["git", "init", "-q", "-b", a.default_branch, str(target)], check=False)
@@ -92,10 +94,12 @@ def main(argv=None):
             print(f"  + {relative}")
     else:
         print(f"{len(written)} files written to {target}")
-    if kept:
-        print("Already present, left untouched (merge by hand):")
-        for relative in kept:
-            print(f"  {relative}")
+    for label, names in (("identical to the template", identical),
+                         ("different from the template, left untouched", different)):
+        if names:
+            print(f"Already present, {label}:")
+            for relative in names:
+                print(f"  {relative}")
     print("Next: fill in ci/gates.json, docs/agents/toolchain.md, .claude/skills/verify/SKILL.md,"
           " CONTEXT.md, PRODUCT.md; then run `python3 ci/check.py`.")
     return 0
