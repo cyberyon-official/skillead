@@ -7,7 +7,7 @@
 Claude Code skills that take a need from a loose description to a merged
 change, with review, QA and a single MR to the default branch — and a
 project template that gives any repo the structure those skills read.
-GitHub Copilot CLI gets the four method skills.
+GitHub Copilot CLI gets the issue workflow and the four method skills.
 
 Every script is standard-library Python and runs on Linux, macOS and
 Windows.
@@ -52,22 +52,42 @@ copilot plugin marketplace add cyberyon-official/skillhead
 copilot plugin install skillhead@skillhead
 ```
 
-Then invoke a skill by name in a session: `/skillhead:ponytail`.
+Then invoke a skill by name in a session: `/skillhead:issue <your ask>`.
+
+Optional: to let only the `/skillhead:issue` publisher create issues on
+some repositories, set their `owner/repo` list in an environment variable
+before you start Copilot:
+
+```sh
+export CLAUDE_PLUGIN_OPTION_GUARDED_REPOS="owner/repo other/repo"
+```
+
+In PowerShell:
+
+```powershell
+$env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
+```
 
 ### Requirements
 
 | Platform | Skills | Needs |
 |---|---|---|
 | Claude Code | `initialize`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git` |
+| GitHub Copilot CLI | `issue`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, a signed-in `gh` or `glab`. For `guarded_repos`, Python ≥ 3.10, and Git for Windows on Windows. |
 
 What differs on Copilot:
 
 | On Copilot | What you get instead |
 |---|---|
-| `issue`, `qa` and `loop-issues` are not packaged | Run them in Claude Code. |
+| `qa` and `loop-issues` are not packaged | Run them in Claude Code. |
 | `initialize` is not packaged | Run the generator by hand, from a clone of this repository, with Python ≥ 3.10: [Start a project](#start-a-project), "Without Claude". |
-| No skillhead hook or agent, and `guarded_repos` has no effect | Nothing to replace: the method skills need none. |
+| `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
+| On Windows, the issue-creation guard misses some PowerShell forms: a command inside `try { … }`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a path ending in a backslash before the command, a repository set through `$env:GH_REPO` | Those creations can pass. For a strict limit, restrict who can create issues on the forge. |
+| The guards on user questions and role spawning do not run | By default they refuse only during `loop-issues`, which Copilot does not get. If your project adds roles to `guarded_agents`, their prompts are not checked on Copilot. |
+| On Windows, the issue scoper and reviewer have no shell | They read the briefing and the template with Copilot's file viewer. |
+| Those two roles can also edit a file, not only write one: Copilot grants both together | Their instructions limit them to the drafts folder. |
+| A role may run on your session's model instead of Opus: your plan lacks it, the session is on Auto, or Copilot does not recognise the name | Pick Opus with `/model` before you start. |
+| A role's effort level is ignored | It follows the session's. |
 | A project or personal skill of the same name hides skillhead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
 
 ## What's inside
@@ -83,7 +103,7 @@ What differs on Copilot:
 | Path | Content |
 |---|---|
 | `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
-| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills Copilot gets |
+| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run the issue-creation guard there |
 | `skills/<name>/` | The skills; `skills/loop-issues/hooks/` holds the hook scripts |
 | `agents/` | The ten pinned agents, invoked as `skillhead:<name>` |
 | `bin/skillhead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillhead state tick <state.md>`) |

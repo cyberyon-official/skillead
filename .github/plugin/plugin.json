@@ -1,12 +1,18 @@
 {
   "name": "skillhead",
-  "description": "Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
+  "description": "The issue workflow: /skillhead:issue turns a loose need into one reviewed, need-only issue and publishes it once you approve the draft. Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
   "license": "MIT",
   "skills": [
+    "skills/issue/",
     "skills/ponytail/",
     "skills/ponytail-review/",
     "skills/quality-bar/",
     "skills/quality-bar-review/"
   ],
-  "agents": []
+  "agents": [
+    "agents/issue-publisher.md",
+    "agents/issue-reviewer.md",
+    "agents/issue-scoper.md"
+  ],
+  "hooks": ".github/plugin/hooks.json"
 }

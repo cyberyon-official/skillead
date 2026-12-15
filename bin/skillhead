@@ -4,6 +4,7 @@
 # Store `python3` stub fails the probe and is skipped.
 #   skillhead state tick <state.md>      skills/loop-issues/hooks/state.py
 #   skillhead guard_issue_create …       skills/issue/hooks/guard_issue_create.py
+#   skillhead copilot_guard …            .github/plugin/guard.py
 #   skillhead new_project <dir> …        skills/initialize/new_project.py
 set -u
 # Hooks get CLAUDE_PLUGIN_ROOT (a native path on Windows); the Bash tool finds
@@ -13,6 +14,7 @@ name="${1:?usage: skillhead <script> [args…]}"
 shift
 case "$name" in
   guard_issue_create) script="$root/skills/issue/hooks/$name.py" ;;
+  copilot_guard) script="$root/.github/plugin/guard.py" ;;
   new_project) script="$root/skills/initialize/new_project.py" ;;
   *) script="$root/skills/loop-issues/hooks/$name.py" ;;
 esac
