@@ -100,6 +100,49 @@ class Template(unittest.TestCase):
         self.assertIn("README.md", result.stdout)
         self.assertFalse((target / ".git").exists(), "no git init in an existing directory")
 
+    def test_rerun_tells_identical_files_from_different_ones(self):
+        target = self.tmp / "rerun"
+        options = ("--name", "Démo", "--forge", "gitlab", "--type", "web", "--mode", "automerge",
+                   "--default-branch", "dev", "--no-git")
+        generate(target, *options)
+        names = {path.relative_to(target).as_posix() for path in target.rglob("*") if path.is_file()}
+        for name in names:
+            (target / name).write_bytes((target / name).read_bytes().replace(b"\n", b"\r\n"))
+        for edited in (set(), {"docs/testing.md"}):
+            for name in edited:
+                with open(target / name, "ab") as f:
+                    f.write(b"- Mine.\r\n")
+            before = {name: (target / name).read_bytes() for name in names}
+            for dry_run in ((), ("--dry-run",)):
+                with self.subTest(edited=edited, dry_run=dry_run):
+                    identical, _, different = generate(target, *options, *dry_run).stdout.partition("different from")
+                    self.assertEqual(set(re.findall(r"(?m)^  (\S+)$", identical)), names - edited)
+                    self.assertEqual(set(re.findall(r"(?m)^  (\S+)$", different)), edited)
+                    self.assertEqual({path.relative_to(target).as_posix(): path.read_bytes()
+                                      for path in target.rglob("*") if path.is_file()}, before)
+
+    def test_only_the_selected_absent_files_are_written(self):
+        target = self.tmp / "only"
+        generate(target, "--forge", "gitlab")
+        accepted, refused, edited = (target / name for name in ("docs/testing.md", "docs/tests-e2e.md", "README.md"))
+        accepted.unlink()
+        refused.unlink()
+        edited.write_text("# Mine\n", encoding="utf-8")
+
+        typo = generate(target, "--forge", "gitlab", "--only", "docs/testing.md", "--only", "docs/nope.md")
+        self.assertNotEqual(typo.returncode, 0)
+        self.assertIn("docs/testing.md", typo.stderr)
+        self.assertFalse(accepted.exists())
+
+        generate(target, "--forge", "gitlab", "--only", "docs/testing.md", "--only", "README.md")
+        self.assertTrue(accepted.exists())
+        self.assertFalse(refused.exists())
+        self.assertEqual(edited.read_text(encoding="utf-8"), "# Mine\n")
+
+        generate(target, "--forge", "gitlab")
+        self.assertTrue(refused.exists())
+        self.assertFalse((target / ".github").exists())
+
     def test_dry_run_changes_nothing(self):
         target = self.tmp / "dry"
         target.mkdir()
