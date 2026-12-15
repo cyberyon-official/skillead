@@ -12,6 +12,8 @@ set -u
 root="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 name="${1:?usage: skillhead <script> [args…]}"
 shift
+# Copilot CLI names the session differently.
+export CLAUDE_CODE_SESSION_ID="${CLAUDE_CODE_SESSION_ID:-${COPILOT_AGENT_SESSION_ID:-}}"
 case "$name" in
   guard_issue_create) script="$root/skills/issue/hooks/$name.py" ;;
   copilot_guard) script="$root/.github/plugin/guard.py" ;;

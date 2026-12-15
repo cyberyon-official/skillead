@@ -35,6 +35,32 @@ that names a gate. A merge-queue red sends its lot back to `ship`; it
 never widens the next lots' gates — a lesson that would goes to
 `/reflect` on the brief.
 
+## On GitHub Copilot CLI only
+
+On any other platform, skip this section. On GitHub Copilot CLI, it
+completes the parts it names; first read `RENDEZVOUS.md`, its section of
+the same name:
+
+- **Paths** — `<plugin>`, the folder `${CLAUDE_PLUGIN_ROOT}` stands for,
+  is two folders above this skill's. Every spawn prompt gives that
+  absolute path and "first read
+  `<plugin>/skills/loop-issues/RENDEZVOUS.md` § On GitHub Copilot CLI
+  only". `skillhead:loop-qa` also gets the path of
+  `<plugin>/skills/qa/SKILL.md`, which it cannot load as a skill; the
+  issue publisher gets `<plugin>/skills/issue/SKILL.md`.
+- **Step 0** — instead of `command -v skillhead`, check that
+  `<plugin>/bin/skillhead` exists. Give `state model` your model ID with
+  hyphens (`claude-opus-5-5`): Copilot writes it with a dot, the pin
+  does not, and the loop would stop.
+- **Spawns** — run each one in the background: its end wakes you, and
+  `read_agent` gives its last line. `SendMessage` is `write_agent` with
+  the `agent_id` the spawn returned, never the role's name. `ListAgents`
+  is `list_agents`.
+- **Watchdog** — there is no `CronCreate`: arm and delete nothing. At
+  Step 0, tell the user in one line that `/every 20m continue the loop`
+  replaces it. That message, or `continue`, runs the watchdog's checks
+  (RENDEZVOUS.md § Watchdog).
+
 ## Agents
 
 Every spawn names a pinned agent type and NEVER passes `model` (an

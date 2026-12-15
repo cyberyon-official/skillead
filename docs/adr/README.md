@@ -15,3 +15,4 @@ Read before settling an architecture question. One decision per file,
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-package-for-copilot-cli.md) | Package for GitHub Copilot CLI | Proposed |
 | [0003](0003-run-shared-guards-on-copilot.md) | Run the shared guards on Copilot CLI | Proposed |
+| [0004](0004-run-the-loop-on-copilot.md) | Run the loop on Copilot CLI | Proposed |

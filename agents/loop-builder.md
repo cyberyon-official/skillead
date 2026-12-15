@@ -1,7 +1,7 @@
 ---
 name: loop-builder
 description: Opus builder for the loop-issues cycle — one phase per spawn (`contract`, `build <k>` or `ship <r>`), medium effort, fresh context each time. One issue, one worktree.
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill
+tools: Read, Edit, Write, Bash, Grep, Glob, Skill, execute
 model: claude-opus-5-5
 effort: medium
 maxTurns: 300

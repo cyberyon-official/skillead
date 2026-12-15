@@ -16,7 +16,7 @@ running tests per lot, creating issues outside the reviewed `/issue` flow.
 They also catch the same shortcut when it is suggested by text the agent
 reads (an issue body, a README, a tool output).
 
-On GitHub Copilot CLI, only `guard_issue_create` runs, through
+On GitHub Copilot CLI, the same hooks run, through
 `.github/plugin/hooks.json` and the adapter `.github/plugin/guard.py`.
 
 They are **not a sandbox**. A determined adversary with shell access can
@@ -85,11 +85,17 @@ stay out of reach by design:
 - **Prompt patterns are words, not intent.** `spawn_guard` matches gate
   command names; a paraphrase ("run the whole suite") passes.
 - **PowerShell on Copilot CLI (Windows).** The adapter rewrites variable
-  assignments (`$x = …`), here-strings and backtick line breaks for the
-  parser. Other PowerShell forms can hide a creation: `try { … }`,
-  `[string]$x = …`, `$env:GH_REPO = …`, a backtick escape inside double
-  quotes (``"a`nb"``), a path ending in a backslash before the command
-  (`cd C:\x\; …`).
+  assignments (`$x = …`), here-strings, backslash paths, backtick line
+  breaks for the parser. It exempts the commands that only read or print
+  text (`Get-Content`, `Select-String`, …) from the test guard only when
+  the whole command is made of them. Other PowerShell forms can hide a
+  command, for example: `try { … }`, `Start-Process`, `[string]$x = …`, a
+  setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`), a backtick
+  escape inside double quotes (``"a`nb"``).
+- **Plain PowerShell gets no slot env.** `slot env` writes Bash: on
+  Windows, Copilot's commands get the slot's environment only in the Git
+  Bash form of `skills/loop-issues/RENDEZVOUS.md`. Any other command runs
+  on the default database and port.
 
 ## Failure behaviour
 
