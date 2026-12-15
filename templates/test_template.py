@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Checks skills/initialize/new_project.py and the template: python3 templates/test_template.py"""
+import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,6 +39,51 @@ class Template(unittest.TestCase):
             check = subprocess.run([sys.executable, str(target / "ci" / "check.py")], cwd=target,
                                    capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_project_type_changes_only_its_own_files(self):
+        def tree(target):
+            return {path.relative_to(target).as_posix(): path.read_bytes() for path in target.rglob("*")
+                    if path.is_file() and not {".git", "__pycache__"} & set(path.parts)}
+
+        profile, design = ".claude/loop-issues.json", "DESIGN.md"
+        for forge in ("github", "gitlab"):
+            args = ("--name", "Démo", "--forge", forge)
+            untyped = self.tmp / forge
+            self.assertEqual(generate(untyped, *args).returncode, 0)
+            before = tree(untyped)
+            template = (REPO / "templates" / "project" / design).read_text(encoding="utf-8")
+            self.assertEqual(before[design].decode("utf-8"), template.replace("{{PROJECT}}", "Démo"))
+            self.assertEqual(json.loads(before[profile])["frontend"], "")
+
+            for project_type, changed in (("web", [profile]), ("app", []), ("headless", [design])):
+                with self.subTest(forge=forge, type=project_type):
+                    target = self.tmp / f"{forge}-{project_type}"
+                    self.assertEqual(generate(target, *args, "--type", project_type).returncode, 0)
+                    typed = tree(target)
+                    self.assertEqual(sorted(typed), sorted(before))
+                    self.assertEqual([name for name in sorted(typed) if typed[name] != before[name]], changed)
+                    if project_type == "web":
+                        frontend = json.loads(typed[profile])["frontend"]
+                        self.assertRegex("src/components/Button.tsx", frontend)
+                        self.assertIsNone(re.search(frontend, "backend/models.py"))
+                    if project_type == "headless":
+                        title = before[design].decode("utf-8").split("\n", 1)[0]
+                        self.assertEqual(typed[design].decode("utf-8"), f"{title}\n\nNo interface.\n")
+                    check = subprocess.run([sys.executable, str(target / "ci" / "check.py")], cwd=target,
+                                           capture_output=True, text=True, encoding="utf-8")
+                    self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+            for project_type in ("web", "headless"):
+                self.assertEqual(generate(untyped, *args, "--type", project_type).returncode, 0)
+                self.assertEqual(tree(untyped), before, f"{project_type}: an existing file changed")
+
+    def test_unknown_project_type_writes_nothing(self):
+        target = self.tmp / "typo"
+        result = generate(target, "--type", "desktop")
+        self.assertNotEqual(result.returncode, 0)
+        for project_type in ("web", "app", "headless"):
+            self.assertIn(project_type, result.stderr.split("invalid choice")[1])
+        self.assertFalse(target.exists())
 
     def test_existing_files_are_never_overwritten(self):
         target = self.tmp / "old"
