@@ -7,7 +7,8 @@
 Claude Code skills that take a need from a loose description to a merged
 change, with review, QA and a single MR to the default branch — and a
 project template that gives any repo the structure those skills read.
-GitHub Copilot CLI gets the issue workflow and the four method skills.
+GitHub Copilot CLI gets the issue and qa workflows and the four method
+skills.
 
 Every script is standard-library Python and runs on Linux, macOS and
 Windows.
@@ -73,13 +74,16 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 | Platform | Skills | Needs |
 |---|---|---|
 | Claude Code | `initialize`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `issue`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, a signed-in `gh` or `glab`. For `guarded_repos`, Python ≥ 3.10, and Git for Windows on Windows. |
+| GitHub Copilot CLI | `issue`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, a signed-in `gh` or `glab`. For `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` on a web UI, the `chrome-devtools` MCP server. |
 
 What differs on Copilot:
 
 | On Copilot | What you get instead |
 |---|---|
-| `qa` and `loop-issues` are not packaged | Run them in Claude Code. |
+| `loop-issues` is not packaged | Run it in Claude Code. |
+| `qa` has no `/run` skill to fall back on when the project has no usable launch pack | It asks you how to launch the app. Give the target with the command, or fill in `.claude/skills/verify/SKILL.md`. |
+| `qa` does not start from `copilot -p "/skillhead:qa"`: Copilot passes the command on as plain text | Type it in a session. |
+| On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | `initialize` is not packaged | Run the generator by hand, from a clone of this repository, with Python ≥ 3.10: [Start a project](#start-a-project), "Without Claude". |
 | `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
 | On Windows, the issue-creation guard misses some PowerShell forms: a command inside `try { … }`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a path ending in a backslash before the command, a repository set through `$env:GH_REPO` | Those creations can pass. For a strict limit, restrict who can create issues on the forge. |
