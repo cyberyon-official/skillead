@@ -128,3 +128,40 @@ definition. A compaction, or a fire answered
 `/loop-issues` in a fresh session resumes from `state.md`, so it is
 always current; a session that goes on anyway re-reads it before any
 spawn. A usage-limit stop is resumed the same way.
+
+## On GitHub Copilot CLI only
+
+On any other platform, skip this section. On GitHub Copilot CLI, it
+completes the briefs:
+
+- **Paths** — `${CLAUDE_PLUGIN_ROOT}` is not filled in: it is the
+  `<plugin>` path of your prompt. `skillhead` is
+  `<plugin>/bin/skillhead`.
+- **Windows: the Git Bash form** — your shell is PowerShell, the briefs
+  and the launch pack are Bash. Write this way every command taken from
+  them, and every command in `<worktrees dir>/slot-<s>` (or
+  `loop-<date>`):
+
+  ```
+  $env:SH = @'
+  <Bash commands>
+  '@; & "$(git --exec-path)/../../../bin/bash.exe" -c '. <(printenv SH)'
+  ```
+
+  Start `'@` at the first column, and no line of the Bash commands with
+  it. Keep a here-string that is only text in a separate command: next to
+  Bash, the guards read it as commands. When a PowerShell read is refused
+  as a test run, read with `cat` or `grep` in this form.
+- **Windows: the slot's env** — "the slot's env is injected, never
+  re-source it" (BUILDER.md, SHIPPER.md, SKILL.md Step 0) holds for that
+  form only, with the worktree's path in it or as the current folder. In
+  plain PowerShell nothing is injected and the command runs on the
+  default database and port: never run a slot command that way.
+- **Foreground** — give the command `initial_wait: 600`. Still running
+  after that: keep reading it until it ends. Never end your turn on a
+  running command: nothing wakes you for it.
+- **Tools** — `mcp__chrome-devtools__<tool>` is
+  `chrome-devtools-<tool>`. There is no scratchpad: write the report at
+  its path in the report dir.
+- **Breakers** — a spawn made by the QA executor returns its result in
+  the same turn: spawn all the Breakers in one turn, they run together.

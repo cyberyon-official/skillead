@@ -50,6 +50,26 @@ class CopilotPackaging(unittest.TestCase):
             self.assertFalse(exists(name), f"{name}: Copilot CLI loads it by default; keep each platform's hooks "
                                            "in its own packaging (ADR 0002)")
 
+    def test_copilot_runs_every_guard_claude_code_runs(self):
+        def tools(path):
+            entries = json.loads(read(path))["hooks"]["PreToolUse"]
+            return {tool.removeprefix("mcp__") for entry in entries for tool in entry["matcher"].split("|")}
+
+        self.assertEqual(tools(".github/plugin/hooks.json"), tools(".claude-plugin/hooks.json"),
+                         ".github/plugin/hooks.json sends the adapter every tool Claude Code guards")
+
+    def test_copilot_roles_load_with_the_tools_they_grant(self):
+        for path in json.loads(read(".github/plugin/plugin.json"))["agents"]:
+            frontmatter = dict(re.findall(r"(?m)^(\w+): *(.*)$", read(path).split("---")[1]))
+            for key, value in frontmatter.items():
+                self.assertFalse(": " in value and value[0] not in "\"'",
+                                 f"{path}: quote {key}, or Copilot rejects the agent: \": \" breaks its YAML")
+            tools = [tool.strip() for tool in frontmatter.get("tools", "").split(",")]
+            paired = ["execute"] if "Bash" in tools else []
+            paired += [tool[len("mcp__"):].replace("__", "/", 1) for tool in tools if tool.startswith("mcp__")]
+            self.assertEqual(sorted(tool for tool in tools if tool == "execute" or "/" in tool), sorted(paired),
+                             f"{path}: each tool is granted under its Claude Code and its Copilot name (ADR 0004)")
+
 
 if __name__ == "__main__":
     unittest.main()

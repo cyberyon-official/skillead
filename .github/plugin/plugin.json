@@ -1,9 +1,10 @@
 {
   "name": "skillhead",
-  "description": "The issue workflow: /skillhead:issue turns a loose need into one reviewed, need-only issue and publishes it once you approve the draft. The qa workflow: /skillhead:qa launches your app, tests it by hand with two agents and reports a verdict. Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
+  "description": "The issue workflow: /skillhead:issue turns a loose need into one reviewed, need-only issue and publishes it once you approve the draft. The loop: /skillhead:loop-issues implements the issues you name, each with a reviewed contract and a reviewed diff, and opens one merge request. The qa workflow: /skillhead:qa launches your app, tests it by hand with two agents and reports a verdict. Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
   "license": "MIT",
   "skills": [
     "skills/issue/",
+    "skills/loop-issues/",
     "skills/ponytail/",
     "skills/ponytail-review/",
     "skills/qa/",
@@ -13,7 +14,13 @@
   "agents": [
     "agents/issue-publisher.md",
     "agents/issue-reviewer.md",
-    "agents/issue-scoper.md"
+    "agents/issue-scoper.md",
+    "agents/loop-builder.md",
+    "agents/loop-contract-reviewer.md",
+    "agents/loop-mechanic.md",
+    "agents/loop-qa.md",
+    "agents/loop-reviewer.md",
+    "agents/loop-shipper.md"
   ],
   "hooks": ".github/plugin/hooks.json"
 }

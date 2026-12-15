@@ -39,7 +39,8 @@ GIT_GLOBAL_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "-
                        "--super-prefix", "--config-env", "--list-cmds", "--attr-source"}
 MUTATORS = {"rm", "mv", "cp", "ln", "chmod", "chown", "truncate", "tee", "install", "unlink",
             "sed", "perl", "dd", "shred", "touch", "rsync", "del", "erase", "move", "copy",
-            "remove-item", "set-content", "out-file", "move-item", "copy-item"}
+            "remove-item", "set-content", "out-file", "move-item", "copy-item",
+            "ri", "add-content", "rename-item", "clear-content", "new-item"}
 HOOKS_DIR = re.compile(r"(^|[\\/])\.git[\\/]+hooks([\\/]|$)", re.I)
 
 

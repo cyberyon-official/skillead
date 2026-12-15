@@ -1,7 +1,7 @@
 ---
 name: issue-scoper
 description: Opus scoper for /issue — unfolds the ask against the recon briefing, weighs with the ponytail ladder, cuts, drafts the issue body per SCOPER.md. Fresh context, ponytail as its only skill, never reads the repository, never calls a forge.
-tools: Read, Write, Bash, Grep, Glob, Skill
+tools: Read, Write, Bash, Grep, Glob, Skill, execute
 model: claude-opus-5-5
 effort: medium
 ---
