@@ -17,6 +17,10 @@ HISTORY = [
     (re.compile(r"(?<![\w&/])[#!]\d+\b"), "issue or MR number"),
     (re.compile(r"\b(MR|PR|merge request|pull request)\s*#?\d+\b", re.I), "MR number"),
 ]
+SUPERSEDE = ("\nTo supersede: write a new accepted ADR from docs/adr/0000-template.md, with a line "
+             "\"Supersedes NNNN[, NNNN]\" naming each ADR it replaces; in each of those, change only the status line, "
+             "to \"Superseded by\" the new number; update docs/adr/README.md: "
+             "a row for the new ADR, the status of the others.")
 
 
 def git(*args):
@@ -62,12 +66,18 @@ class RuleDocs(unittest.TestCase):
     def test_rules_have_no_history(self):
         found = []
         for path in files(*RULE_DOCS):
-            for number, line in prose_lines(path.read_text(encoding="utf-8")):
+            text = path.read_text(encoding="utf-8")
+            status = re.search(r"(?m)^Status: (.*)", text)
+            if re.match(r"docs/adr/\d{4}-", rel(path)) and status and status.group(1).startswith("Superseded by "):
+                continue
+            for number, line in prose_lines(text):
                 for pattern, kind in HISTORY:
                     m = pattern.search(line)
                     if m:
                         found.append(f"{rel(path)}:{number}: {kind} « {m.group(0)} »")
-        self.assertFalse(found, "Git keeps the history, the rule speaks in the present:\n" + "\n".join(found))
+        self.assertFalse(found, "Git keeps the history, the rule speaks in the present:\n" + "\n".join(found)
+                         + "\nRemove each one: correct it in place. But an ADR already committed as Accepted is "
+                           "frozen: leave its text, supersede it with an ADR that cites none." + SUPERSEDE)
 
     def test_standards_index_matches_guides(self):
         if not exists("CODING_STANDARDS.md"):
@@ -119,7 +129,11 @@ class Adrs(unittest.TestCase):
                 body, frozen = (re.sub(r"(?m)^Status: .*", "", version, count=1)
                                 for version in (text, git("show", f"{accepted[0]}:./{rel(path)}")))
                 self.assertEqual(body, frozen,
-                                 f"{rel(path)}: accepted, its body is frozen: restore it, then supersede it")
+                                 f"{rel(path)}: accepted, its body is frozen, only its status line may change. "
+                                 "Copy your new text elsewhere, then restore the accepted one:\n"
+                                 f"git checkout {accepted[0]} -- \"{rel(path)}\"\n"
+                                 "If the ADR was superseded, put its status line back; "
+                                 "otherwise supersede it with an ADR that holds your new text." + SUPERSEDE)
 
             number = path.name[:4]
             if status.startswith("Superseded by "):
@@ -129,7 +143,10 @@ class Adrs(unittest.TestCase):
                                  f"{rel(path)}: a \"Supersedes\" line reads Supersedes NNNN[, NNNN]")
                 supersedes.update((old, number) for old in re.findall(r"\d{4}", line))
         self.assertEqual(superseded, supersedes,
-                         "(old, new) pairs: \"Superseded by\" in the old ADR, \"Supersedes\" in the new one")
+                         "(old, new) pairs: \"Superseded by\" in the old ADR, \"Supersedes\" in the new one. "
+                         "If the new ADR lacks its \"Supersedes\" line, add it. But if that ADR is already committed "
+                         "as Accepted, it is frozen: write a new ADR that supersedes both the old one "
+                         "and the ADR now in force." + SUPERSEDE)
 
 
 if __name__ == "__main__":

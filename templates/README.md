@@ -28,13 +28,13 @@ choose, then fills the gate for the stack.
 | `ci/guards/` | Architecture tests on the repo itself | `ci/check.py` |
 
 Guards provided (generic): `CLAUDE.md` under 5 kB, pointers that exist
-(numbered ADRs aside), no date or issue/MR number in the rules and ADRs,
-guide index up to date, checklist numbered without gaps, unique
-vocabulary terms, ADRs numbered, indexed with their status, frozen
-once accepted and linked both ways when superseded, and a test of the
-gate runner itself. `ci/guards/_repo.py`
-documents the pattern for a project's own architecture tests
-(occurrences counted, exceptions listed with their reason).
+(numbered ADRs aside), no date or issue/MR number in the rules and ADRs
+(superseded ADRs aside), guide index up to date, checklist numbered
+without gaps, unique vocabulary terms, ADRs numbered, indexed with their
+status, frozen once accepted and linked both ways when superseded, and a
+test of the gate runner itself. `ci/guards/_repo.py` documents the
+pattern for a project's own architecture tests (occurrences counted,
+exceptions listed with their reason).
 
 Fill in after generating: `ci/gates.json`, `docs/agents/toolchain.md`,
 `.claude/skills/verify/SKILL.md`, `CONTEXT.md`, `PRODUCT.md`, `DESIGN.md`.
