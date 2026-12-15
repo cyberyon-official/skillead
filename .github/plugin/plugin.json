@@ -1,11 +1,12 @@
 {
   "name": "skillhead",
-  "description": "The issue workflow: /skillhead:issue turns a loose need into one reviewed, need-only issue and publishes it once you approve the draft. Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
+  "description": "The issue workflow: /skillhead:issue turns a loose need into one reviewed, need-only issue and publishes it once you approve the draft. The qa workflow: /skillhead:qa launches your app, tests it by hand with two agents and reports a verdict. Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
   "license": "MIT",
   "skills": [
     "skills/issue/",
     "skills/ponytail/",
     "skills/ponytail-review/",
+    "skills/qa/",
     "skills/quality-bar/",
     "skills/quality-bar-review/"
   ],
