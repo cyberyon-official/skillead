@@ -75,6 +75,11 @@ The repo's `.claude/skills/verify/SKILL.md`: gates, per-slot values, how to star
 **Profile**:
 The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes.
 
+### Distribution
+
+**Packaging**:
+What one platform (Claude Code, GitHub Copilot CLI) reads to install skillhead: its manifest and its platform-specific files. It points to the shared skills and agents and never holds a copy.
+
 ## Relationships
 
 - The **Orchestrator** spawns every agent; only the **QA executor** spawns agents of its own, its **Breakers**.

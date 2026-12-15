@@ -1,0 +1,12 @@
+{
+  "name": "skillhead",
+  "description": "Method skills: ponytail cuts over-engineering, quality-bar holds the code quality checklist, each with its review side.",
+  "license": "MIT",
+  "skills": [
+    "skills/ponytail/",
+    "skills/ponytail-review/",
+    "skills/quality-bar/",
+    "skills/quality-bar-review/"
+  ],
+  "agents": []
+}

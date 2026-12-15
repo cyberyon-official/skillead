@@ -13,3 +13,4 @@ Read before settling an architecture question. One decision per file,
 | No. | Decision | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-package-for-copilot-cli.md) | Package for GitHub Copilot CLI | Proposed |
