@@ -113,7 +113,6 @@ class Adrs(unittest.TestCase):
         superseded, supersedes = set(), set()  # (old, new) pairs, as each side tells them
         for path in adrs:
             text = path.read_text(encoding="utf-8")
-            self.assertTrue(text.startswith(f"# {path.name[:4]} "), f"{rel(path)}: title starts with its number")
             line = re.search(r"(?m)^Status: (.*)", text)
             self.assertTrue(line, f"{rel(path)}: has a \"Status:\" line")
             status = line.group(1)
@@ -136,12 +135,22 @@ class Adrs(unittest.TestCase):
                                  "otherwise supersede it with an ADR that holds your new text." + SUPERSEDE)
 
             number = path.name[:4]
+            lines = re.findall(r"(?m)^Supersedes\b.*", text)
+            well_formed = [line for line in lines if re.fullmatch(r"Supersedes \d{4}(, \d{4})*", line)]
+            supersedes.update((old, number) for line in well_formed for old in re.findall(r"\d{4}", line))
             if status.startswith("Superseded by "):
                 superseded.add((number, status[-4:]))
-            for line in re.findall(r"(?m)^Supersedes\b.*", text):
-                self.assertRegex(line, r"^Supersedes \d{4}(, \d{4})*$",
-                                 f"{rel(path)}: a \"Supersedes\" line reads Supersedes NNNN[, NNNN]")
-                supersedes.update((old, number) for old in re.findall(r"\d{4}", line))
+            else:
+                malformed = [line for line in lines if line not in well_formed]
+                if not text.startswith(f"# {number} "):
+                    malformed.append(text.split("\n", 1)[0])
+                self.assertEqual(malformed, [],
+                                 f"{rel(path)}: a \"Supersedes\" line reads Supersedes NNNN[, NNNN], prose never "
+                                 f"starts a line with that word, and the title starts with \"# {number} \": ADRs are "
+                                 "linked by these numbers. Correct it in place. But an ADR already committed as "
+                                 "Accepted is frozen: leave its text, supersede it. If another ADR says "
+                                 f"\"Superseded by {number}\" because of a malformed \"Supersedes\" line, "
+                                 "supersede it too." + SUPERSEDE)
         self.assertEqual(superseded, supersedes,
                          "(old, new) pairs: \"Superseded by\" in the old ADR, \"Supersedes\" in the new one. "
                          "If the new ADR lacks its \"Supersedes\" line, add it. But if that ADR is already committed "
