@@ -19,6 +19,9 @@ a repo, no remote, or another host → report it, create nothing.
 | create | `create_issue(project_id, title, labels, description)` | `gh issue create` |
 | link dependents | `create_issue_link(link_type="is_blocked_by")`, fall back to `relates_to` on 403 | body mention only |
 
+On GitHub Copilot CLI only, when the session has no GitLab MCP server,
+run the GitLab actions above with the `glab` CLI.
+
 ## Forge phase
 
 Resolve the forge from the cache, else detect it and write the cache.

@@ -16,6 +16,9 @@ running tests per lot, creating issues outside the reviewed `/issue` flow.
 They also catch the same shortcut when it is suggested by text the agent
 reads (an issue body, a README, a tool output).
 
+On GitHub Copilot CLI, only `guard_issue_create` runs, through
+`.github/plugin/hooks.json` and the adapter `.github/plugin/guard.py`.
+
 They are **not a sandbox**. A determined adversary with shell access can
 always run code they cannot see. Anything that must hold against a hostile
 actor belongs in permissions (Claude Code's permission rules), in the forge
@@ -81,6 +84,12 @@ stay out of reach by design:
   tool whose name does not end in `create_issue`.
 - **Prompt patterns are words, not intent.** `spawn_guard` matches gate
   command names; a paraphrase ("run the whole suite") passes.
+- **PowerShell on Copilot CLI (Windows).** The adapter rewrites variable
+  assignments (`$x = …`), here-strings and backtick line breaks for the
+  parser. Other PowerShell forms can hide a creation: `try { … }`,
+  `[string]$x = …`, `$env:GH_REPO = …`, a backtick escape inside double
+  quotes (``"a`nb"``), a path ending in a backslash before the command
+  (`cd C:\x\; …`).
 
 ## Failure behaviour
 
@@ -91,6 +100,10 @@ parser is fuzzed, every hook has tests, and `ci/check.py` runs them on
 Linux, macOS and Windows. A hook that cannot read its input (no JSON, no
 `agent_type`) passes the call: the scoping fields come from Claude Code,
 which provides `agent_type` for subagent tool calls.
+
+On Copilot CLI a failing hook would block the call. The commands in
+`.github/plugin/hooks.json` let it pass instead, also on a machine without
+Python or Git Bash.
 
 ## Supported versions
 
