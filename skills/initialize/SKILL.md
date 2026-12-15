@@ -5,7 +5,7 @@ description: >-
   launch pack, hook profile, merge gate) in a new or existing repository, then
   fill the merge gate for its stack. Use when the user asks to initialize,
   bootstrap or set up a project for skillhead.
-argument-hint: "[dir] [--name NAME] [--forge github|gitlab] [--mode draft|automerge] [--default-branch BRANCH]"
+argument-hint: "[dir] [--name NAME] [--forge github|gitlab] [--type web|app|headless] [--mode draft|automerge] [--default-branch BRANCH]"
 disable-model-invocation: true
 ---
 
@@ -14,6 +14,20 @@ disable-model-invocation: true
 `new_project.py`, next to this file, is the only thing that writes the template; this skill runs
 it with the right facts and fills in what a script cannot guess. It never
 overwrites a file and never commits.
+
+## On GitHub Copilot CLI only
+
+On any other platform, skip this section. On GitHub Copilot CLI, it
+completes the parts it names:
+
+- **Steps 1 and 2** — only what the user writes or picks is an answer or an
+  approval. After the dry run, end your turn and wait: only a message the
+  user writes after it is the go. A refusal, no answer, an automatic answer
+  (the user is "not available" or "away", "work autonomously") or an
+  unattended run is neither: stop, write nothing.
+- **`skillhead new_project`** — not on the `PATH` there: run
+  `python3 <this skill's folder>/new_project.py` instead (`python` or
+  `py -3` on Windows), with the same arguments.
 
 ## 1. Gather the facts
 
@@ -25,12 +39,14 @@ fact the user did not pass, infer it and show where it came from:
 | `--name` | `name` in `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod` module tail; else the directory name |
 | `--forge` | `git remote get-url origin`: `github` if it contains `github`, `gitlab` if it contains `gitlab`; else ask |
 | `--default-branch` | `git symbolic-ref --short refs/remotes/origin/HEAD` minus `origin/`; else the current branch; else `main` |
+| `--type` | the invocation, as the flag or in words; else ask, never infer: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). The question says that a project of several kinds takes the first that applies: a web interface with an API is `web` |
 | `--mode` | `draft` — `automerge` only when the user asks for it |
 
 ## 2. Preview, then write
 
 1. Run `skillhead new_project <dir> <flags> --dry-run` and show the user the
-   files it would write and the ones it keeps.
+   facts, the project type among them, the files it would write and the ones
+   it keeps.
 2. On their go-ahead, run the same command without `--dry-run`.
 3. For each kept file, compare it with `templates/project/` in the plugin and
    propose the missing parts as an edit the user approves. A kept

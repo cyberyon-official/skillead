@@ -2,8 +2,8 @@
 """Lays down the agent-ready structure of templates/project/ in a directory.
 
   python3 skills/initialize/new_project.py <dir> [--name NAME] [--forge github|gitlab]
-                         [--mode draft|automerge] [--default-branch main]
-                         [--no-git] [--dry-run]
+                         [--type web|app|headless] [--mode draft|automerge]
+                         [--default-branch main] [--no-git] [--dry-run]
 
 <dir> absent or empty → a new project (git init on --default-branch).
 <dir> holding files → the structure is added beside them: an existing
@@ -14,6 +14,7 @@ Stack-agnostic: fill ci/gates.json, docs/agents/toolchain.md and
 written and kept, and changes nothing.
 """
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "project"
+WEB_PROFILE = Path(__file__).resolve().parents[1] / "loop-issues" / "profiles" / "generic.json"
 FORGE_CI = {"github": ".github/workflows/ci.yml", "gitlab": ".gitlab-ci.yml"}
 
 
@@ -40,6 +42,10 @@ def main(argv=None):
     ap.add_argument("dir")
     ap.add_argument("--name")
     ap.add_argument("--forge", choices=sorted(FORGE_CI), default="github")
+    ap.add_argument("--type", choices=["web", "app", "headless"],
+                    help="the first that applies: web (interface in a browser) fills the hook profile's frontend"
+                         " pattern; app (desktop, mobile or terminal interface) gives the same files as no type;"
+                         " headless (API, plain CLI, library, jobs) makes DESIGN.md say 'No interface'")
     ap.add_argument("--mode", choices=["draft", "automerge"], default="draft")
     ap.add_argument("--default-branch", default="main")
     ap.add_argument("--no-git", action="store_true")
@@ -70,6 +76,11 @@ def main(argv=None):
         except UnicodeDecodeError:
             shutil.copy2(src, dst)
         else:
+            if a.type == "web" and relative == ".claude/loop-issues.json":
+                frontend = json.loads(WEB_PROFILE.read_text(encoding="utf-8"))["frontend"]
+                text = text.replace('"frontend": ""', f'"frontend": {json.dumps(frontend)}')
+            elif a.type == "headless" and relative == "DESIGN.md":
+                text = text.split("\n", 1)[0] + "\n\nNo interface.\n"
             dst.write_bytes(render(text, values).encode("utf-8"))
 
     if fresh and not a.no_git and not a.dry_run and shutil.which("git") and not (target / ".git").exists():
