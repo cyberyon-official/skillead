@@ -6,22 +6,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" slot env",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" slot env",
             "onFailure": "continue"
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" refuse_hook_bypass",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" refuse_hook_bypass",
             "onFailure": "continue"
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" builder_no_tests",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" builder_no_tests",
             "onFailure": "continue"
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" guard_issue_create",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" guard_issue_create",
             "onFailure": "continue"
           }
         ]
@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" guard_issue_create",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" guard_issue_create",
             "onFailure": "continue"
           }
         ]
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" loop_running",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" loop_running",
             "onFailure": "continue"
           }
         ]
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" spawn_guard",
+            "command": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" spawn_guard",
             "onFailure": "continue"
           }
         ]

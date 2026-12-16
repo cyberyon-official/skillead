@@ -21,7 +21,7 @@ import _shell  # noqa: E402
 from test_copilot import TEMPLATE_PROFILE  # noqa: E402
 from test_hooks import ISSUE_GUARD, PROFILE, HookCase, git  # noqa: E402
 
-LOOP = {"agent_type": "skillhead:loop-builder"}
+LOOP = {"agent_type": "skillead:loop-builder"}
 
 
 def pwsh(code):
@@ -198,11 +198,11 @@ class IssueGuardBypass(HookCase):
                   "rg -n 'gh issue create' docs", "gh issue create -R o/q -t x", "gh pr create -R g/p"]:
             self.assertEqual(self.cmd(c), "pass", c)
         publisher = {"tool_input": {"command": "gh issue create -R g/p -t x"},
-                     "agent_type": "skillhead:issue-publisher"}
+                     "agent_type": "skillead:issue-publisher"}
         self.assertEqual(self.guard(publisher), "pass")
 
 
-def spawn(prompt, agent="skillhead:loop-builder", **extra):
+def spawn(prompt, agent="skillead:loop-builder", **extra):
     return json.dumps({"tool_input": {"subagent_type": agent, "prompt": prompt, **extra}})
 
 
@@ -228,7 +228,7 @@ class BuilderBypass(HookCase):
         return self.run_script(self.script, stdin=json.dumps({**LOOP, "tool_input": {"command": command}}))
 
     def test_disguised_test_runs_are_refused(self):
-        for c in ["skillhead slot gate x y 'pytest'", "p=pytest; $p -q", "py\\test -q", "'pytest' -q", "alias t='go test'; t ./...",
+        for c in ["skillead slot gate x y true", "p=pytest; $p -q", "py\\test -q", "'pytest' -q", "alias t='go test'; t ./...",
                   "bash -c 'npm test'", "echo pytest | sh", "env CI=1 pytest", "python3 -m 'pytest'"]:
             self.assertEqual(self.run_cmd(c), "deny", c)
 

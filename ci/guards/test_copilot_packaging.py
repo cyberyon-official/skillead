@@ -35,7 +35,7 @@ class CopilotPackaging(unittest.TestCase):
     def test_copilot_gets_every_role_its_skills_name(self):
         manifest = json.loads(read(".github/plugin/plugin.json"))
         texts = [path.read_text(encoding="utf-8") for skill in manifest["skills"] for path in files(f"{skill}**/*.md")]
-        named = set(re.findall(r"skillhead:([a-z-]+)", "\n".join(texts)))
+        named = set(re.findall(r"skillead:([a-z-]+)", "\n".join(texts)))
         self.assertEqual(sorted(manifest["agents"]),
                          sorted(f"agents/{name}.md" for name in named if exists(f"agents/{name}.md")),
                          ".github/plugin/plugin.json declares the agents the Copilot skills name")

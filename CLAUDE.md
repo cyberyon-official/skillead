@@ -1,4 +1,4 @@
-# skillhead
+# skillead
 
 This file points; it rules nothing itself. Each rule lives in exactly one
 place, and this file stays under 5 kB (guard `claude_md_ceiling`).
@@ -45,5 +45,5 @@ history (guard `rules_have_no_history`).
 loop-issues: draft
 
 - Forge: github. Default branch: `main`.
-- Issues: `/skillhead:issue`. Implementation: `/skillhead:loop-issues` (plugin `skillhead`).
+- Issues: `/skillead:issue`. Implementation: `/skillead:loop-issues` (plugin `skillead`).
 - Hook profile: `.claude/loop-issues.json`.

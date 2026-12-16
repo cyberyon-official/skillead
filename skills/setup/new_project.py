@@ -12,7 +12,7 @@ different from it. Rerun with the same options after a plugin update:
 absent files are written, or only those named with --only.
 Stack-agnostic: fill ci/gates.json, docs/agents/toolchain.md and
 .claude/skills/verify/SKILL.md for the project's stack afterwards —
-/skillhead:setup does it with you. --dry-run lists what would be
+/skillead:setup does it with you. --dry-run lists what would be
 written and what is already there, and changes nothing.
 """
 import argparse

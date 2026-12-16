@@ -1,6 +1,6 @@
 # Third-party content
 
-skillhead is MIT-licensed (see `LICENSE`). It derives from
+skillead is MIT-licensed (see `LICENSE`). It derives from
 [rbaumier/skills](https://github.com/rbaumier/skills) (MIT, © 2026 Romain
 Baumier). The directories below adapt third-party work and keep its
 licence.

@@ -1,4 +1,4 @@
-# skillhead — interface rules
+# skillead — interface rules
 
 Read for any interface work. Without a user interface, this file just
 says "No interface".
