@@ -28,12 +28,18 @@ READS = rf"\s*(?:{READ}|(?:git|cd|set-location)(?=\s)){ARGS}(?:\|\s*{READ}{ARGS}
 ONLY_READS = re.compile(rf"{READS}(?:(?:;|&&|\|\||\r?\n){READS})*[\s;]*", re.I)
 # The here-string Git Bash runs: $env:X = @'…'@; … printenv X
 GIT_BASH = re.compile(r"\$\{?env:(\w+)\}?\s*=\s*@(['\"])[ \t]*\r?\n(?=.*\bprintenv\s+\1\b)", re.S | re.I)
+# RENDEZVOUS.md's launcher, alone: PowerShell expands nothing in it.
+GIT_BASH_ONLY = re.compile(r"\$env:SH = @'\r?\n((?:(?!\n'@).)*?)\r?\n'@; "
+                           r"& \"\$\(git --exec-path\)/\.\./\.\./\.\./bin/bash\.exe\" -c '\. <\(printenv SH\)'\s*", re.S)
 
 
 def as_bash(command: str) -> str:
     """The Bash readings of a PowerShell command: refused as soon as one of them is."""
+    command = command.replace("\0", "")
+    if launcher := GIT_BASH_ONLY.fullmatch(command):
+        return launcher[1]
     bodies = []
-    command = HERE_STRING.sub(lambda here: bodies.append(here[2]) or "''", command.replace("\0", ""))
+    command = HERE_STRING.sub(lambda here: bodies.append(here[2]) or "''", command)
     runs_text = RUNS_TEXT.search(command)
     command = re.sub(r"`\r?\n", " ", command).replace("\\", "/")
     command = re.sub(r"\$(\w+)\s*=\s*(?=['\"])", r"\1=", command)
