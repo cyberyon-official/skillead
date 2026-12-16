@@ -16,6 +16,11 @@ it with the right facts and fills in what a script cannot guess. The script neve
 overwrites a file; an existing file changes only through an edit the user
 approved. Nothing is committed.
 
+When you ask for a go or a choice, your message itself holds, in the user's
+language and in full, all that the steps below tell you to show or propose:
+every path, difference and content, never a count. The user may not see a
+command's output. Leave out an empty category.
+
 ## On GitHub Copilot CLI only
 
 On any other platform, skip this section. On GitHub Copilot CLI, it
