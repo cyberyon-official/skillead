@@ -1,5 +1,7 @@
 check:
   image: python:3-slim
+  variables:
+    GIT_DEPTH: "0"  # the ADR guard reads the history
   script:
     - apt-get update -qq && apt-get install -y -qq git >/dev/null
     - python ci/check.py

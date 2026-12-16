@@ -56,12 +56,13 @@ and show where it came from:
 
 1. Run `skillhead new_project <dir> <flags> --dry-run` and show the user the
    facts, the project type among them on a first setup, the files it would
-   write, and the existing ones, identical or different. Already set up: if
-   `DESIGN.md` or `.claude/loop-issues.json` is absent, say that it comes
-   back without a project type unless the user gives one (`--type`).
+   write, and the existing ones, identical or different. Already set up:
+   leave the numbered ADRs from `0001` on out of the files to write, because
+   the project may have removed them; and if `DESIGN.md` or
+   `.claude/loop-issues.json` is absent, say that it comes back without a
+   project type unless the user gives one (`--type`).
 2. First setup: on their go-ahead, run the same command without `--dry-run`.
-   Already set up: the user chooses among the files it would write. Leave
-   out the numbered ADRs from `0001` on: the project may have removed them.
+   Already set up: the user chooses among the files shown as to write.
    Run the same command without `--dry-run`, with one `--only <path>` per
    accepted file; if there is none, do not run it. Either way, go on to the
    comparison.

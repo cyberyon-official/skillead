@@ -85,8 +85,8 @@ stay out of reach by design:
 - **Prompt patterns are words, not intent.** `spawn_guard` matches gate
   command names; a paraphrase ("run the whole suite") passes.
 - **PowerShell on Copilot CLI (Windows).** The adapter rewrites variable
-  assignments (`$x = …`), here-strings, backslash paths, backtick line
-  breaks for the parser. It exempts the commands that only read or print
+  assignments (`$x = …`), here-strings, backslash paths, and backtick
+  line breaks for the parser. It exempts the commands that only read or print
   text (`Get-Content`, `Select-String`, …) from the test guard only when
   the whole command is made of them. Other PowerShell forms can hide a
   command, for example: `try { … }`, `Start-Process`, `[string]$x = …`, a
