@@ -7,6 +7,7 @@ and acts only when the hook input names a loop-builder as `agent_type`.
 Matches the raw command, quoted strings included (`bash -c "…"`). The test
 commands come from the project profile (`test_patterns`); `test_allowed`
 lists the replays the queue may hand back (a named group `keep` survives).
+A lone read of a file named like a test command passes (`READ`).
 """
 import re
 import sys
@@ -22,12 +23,25 @@ TEXT_PROGRAMS = {"echo", "printf", "cat", "grep", "egrep", "fgrep", "rg", "ag", 
                  "less", "more", "wc", "git", "gh", "glab", "touch", "mkdir", "diff", "sort", "uniq", "tee", "true",
                  "false", "test", "[", "cd", "pwd", "which", "type", "command"}
 
+# A leading `-` or `@` can add options to a program.
+# Bash expands a leading tilde.
+WORD = r"[\w./+][\w./~+@-]*"
+PLAIN = rf"(?:[A-Za-z]:)?{WORD}"
+FILE = rf"""(?:{PLAIN}|'{PLAIN}(?: {WORD})*'|"{PLAIN}(?: {WORD})*")"""
+# Claude Code may resend the prefix `slot env` added.
+READ = re.compile(
+    rf"(?:set -a; \. {PLAIN}\.env; set \+a; )?(?:cd {FILE} && )?"
+    r"(?:sed -n (['\"]?)[0-9]+(?:,[0-9]+)?p\1|cmp(?: -s)?|file|python[0-9.]* -m py_compile)"
+    rf"(?: {FILE})+(?: 2>&1)?(?: \| (?:head|tail) -[0-9]+)?", re.ASCII)
+
 
 def main(argv):
     data = L.hook_input()
     if L.bare_agent(data.get("agent_type")) != "loop-builder":
         return 0
     command = str(L.tool_input(data).get("command") or "")
+    if READ.fullmatch(command.strip()):  # the whole line, before any replay is removed
+        return 0
     profile = L.load_profile(data.get("cwd"))
     for allowed in profile["test_allowed"]:
         command = re.sub(allowed, lambda m: m.groupdict().get("keep") or "", command)

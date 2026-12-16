@@ -141,6 +141,27 @@ class CopilotGuard(HookCase):
                     self.assertEqual(self.copilot_decision(payload, args), expected, args)
                     self.assertEqual(self.reason, claude_reason, args)
 
+    def test_a_read_gets_the_same_decision_on_both_platforms(self):
+        self.use_template_profile()
+        reads = ["sed -n 1,5p ci/check.py", "cmp ci/check.py b.py", "file ci/check.py",
+                 "python -m py_compile ci/check.py"]
+        refused = [read + end for read in reads for end in ("; npm test", " | sort")]
+        for want, commands in (("pass", reads), ("deny", refused)):
+            for command in commands:
+                with self.subTest(command=command):
+                    raw = self.payload("Bash", {"command": command}, BUILDER)
+                    self.expect(want, HOOKS / "builder_no_tests.py", raw)
+                    claude_reason = self.reason
+                    launched = self.payload("Bash", {"command": git_bash(command)}, BUILDER)
+                    for payload, args in ((raw, []), (launched, ["powershell"])):
+                        self.assertEqual(self.copilot_decision(payload, args), want, args)
+                        self.assertEqual(self.reason, claude_reason, args)
+        for command in [git_bash(reads[1]) + "; npm test", "cmp ci\\check.py b",
+                        git_bash(reads[1], '$env:SH = @"'), git_bash(reads[1], "$env:CMD = @'", "CMD")]:
+            with self.subTest(command=command):
+                payload = self.payload("Bash", {"command": command}, BUILDER)
+                self.assertEqual(self.copilot_decision(payload, ["powershell"]), "deny")
+
     def test_windows_spellings_are_refused(self):
         self.use_template_profile()
         openings = [("$env:SH = @'", "SH"), ("$env:SH=@'", "SH"), ("$env:SH =@'", "SH"), ("$env:SH = @' ", "SH"),
