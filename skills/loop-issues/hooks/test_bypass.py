@@ -8,6 +8,7 @@ out of reach on purpose.
 """
 import base64
 import json
+import shlex
 import subprocess
 import sys
 import unittest
@@ -17,7 +18,8 @@ sys.dont_write_bytecode = True
 HOOKS = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOOKS))
 import _shell  # noqa: E402
-from test_hooks import ISSUE_GUARD, HookCase, git  # noqa: E402
+from test_copilot import TEMPLATE_PROFILE  # noqa: E402
+from test_hooks import ISSUE_GUARD, PROFILE, HookCase, git  # noqa: E402
 
 LOOP = {"agent_type": "skillhead:loop-builder"}
 
@@ -234,6 +236,59 @@ class BuilderBypass(HookCase):
         for c in ["git status", "cat tests/test_x.py", "echo 'run pytest later' > notes", "ls tests",
                   "git commit -m 'fix the pytest fixture'", "rg -n 'go test' docs", "gh pr create -t 'npm test fix'"]:
             self.assertEqual(self.run_cmd(c), "pass", c)
+
+    def test_reads_of_a_file_named_like_a_test_pass(self):
+        # `slot env` quotes an 8.3 short temp path.
+        slot = self.tmp.resolve() / "x-worktrees" / "slot-1"
+        slot.mkdir(parents=True)
+        Path(f"{slot}.env").write_text("FOO=bar\n", encoding="utf-8")
+        folder = shlex.quote(slot.as_posix())
+        profile = {"LOOP_PROFILE": str(TEMPLATE_PROFILE)}
+        for read in ["sed -n 60,125p {}", "sed -n '7p' {}", 'sed -n "1,20p" {}', "cmp {} b.py", "cmp -s {} b.py",
+                     "file {}", "python -m py_compile {}"]:
+            alone = read.format("ci/check.py")
+            entered = f"cd {folder} && {alone}"
+            for c in [alone, entered, alone + " 2>&1 | tail -40", read.format("'ci/check.py'"),
+                      read.format('"D:/my project/ci/check.py"')]:
+                self.expect("pass", self.script, self.command(c, agent=LOOP["agent_type"]), env=profile)
+            with self.subTest(resent=read):
+                if folder != slot.as_posix():
+                    self.skipTest("the temp path needs quotes: a resent read is refused")
+                self.expect("pass", HOOKS / "slot.py", self.command(entered), args=["env"])
+                resent = json.loads(self.out)["hookSpecificOutput"]["updatedInput"]["command"]
+                self.expect("pass", self.script, self.command(resent, agent=LOOP["agent_type"]), env=profile)
+        for read in ["sed -n 1,20p {}", "cmp {} b", "file {}"]:
+            for name in ["vitest.config.ts", "playwright.config.ts", "pytest.ini",
+                         "packages/@acme/a+b~1/vitest.config.ts"]:
+                self.expect("pass", self.script,
+                            self.command(read.format(name), str(self.tmp), LOOP["agent_type"]))
+
+    def test_a_read_that_is_not_alone_is_refused(self):
+        profile = {"LOOP_PROFILE": str(TEMPLATE_PROFILE)}
+        self.expect("deny", self.script, self.command("pytest", agent=LOOP["agent_type"]), env=profile)
+        refusal = self.reason
+        reads = ["sed -n 1,5p ci/check.py", "cmp ci/check.py b.py", "file ci/check.py",
+                 "python -m py_compile ci/check.py"]
+        refused = [read + end for read in reads
+                   for end in [" && python ci/check.py", "; pytest", "\npytest", " | sort", " > x.txt", " $(pytest)",
+                               ' "$(pytest)"']]
+        refused += ["python ci/check.py", "sed -n '1e pytest' ci/check.py", "sed -n 1p ci/check.py '-e1e pytest'",
+                    "file -z ci/check.py", "python -i -m py_compile ci/check.py", "/usr/bin/cmp ci/check.py b.py",
+                    "A=b cmp ci/check.py b.py", "export A=b; cmp ci/check.py b.py",
+                    "cmp ci/check.py @b.py", "cmp ci/check.py '@b.py'", "cmp ci/check.py x=~/b.py"]
+        refused += [f"cmp ci/check.py {quote}{name}{quote}" for quote in "'\""
+                    for name in ["a&b.py", "a|b.py", "a<b.py", "a>b.py", "a^b.py", "a%b.py", "a,b.py", "a;b.py",
+                                 "a=b.py", "a(b.py", "a!b.py", "a -b.py", "a @b.py", "a D:/b.py", "~/b.py", "/a:/b.py",
+                                 "é.py"]]
+        refused += ["cmp ci/check.py 'a\"b.py'", "cmp ci/check.py a%b.py", "cmp ci/check.py a,b.py",
+                    "cmp ci/check.py ~/b.py", "cmp ci/check.py /a:/b.py", "cmp ci/check.py é.py",
+                    "cmp ci/check.py 'a\rb.py'"]
+        for c in refused:
+            self.expect("deny", self.script, self.command(c, agent=LOOP["agent_type"]), env=profile)
+            self.assertEqual(self.reason, refusal, c)
+        replay = "cmp vitest.config.ts b cargo nextest run -p api -E 'binary(/_unit$/)'"
+        self.expect("deny", self.script, self.command(replay, agent=LOOP["agent_type"]),
+                    env={"LOOP_PROFILE": str(PROFILE)})
 
 
 if __name__ == "__main__":

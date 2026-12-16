@@ -30,7 +30,7 @@ these hooks alone.
 | Hook | Refuses | Scope |
 |---|---|---|
 | `refuse_hook_bypass` | A git call that skips git hooks: `--no-verify` (and its abbreviations), `git commit -n`, `core.hooksPath` set by `-c`, `--config-env`, `GIT_CONFIG_*` or `git config`, a git alias that does any of it (in the command or the repo's config), `HUSKY=0`, `HUSKY_SKIP_HOOKS`, `SKIP=…`, and any write, move, removal or mode change of a file in `.git/hooks/` | While a loop runs in the session, or for a `loop-*` agent |
-| `builder_no_tests` | A test command, from the project profile's `test_patterns` | `loop-builder` only |
+| `builder_no_tests` | A test command, from the project profile's `test_patterns`. On Claude Code and Copilot CLI, `sed -n <first>,<last>p`, `cmp`, `file` and `python -m py_compile` pass on a file whose name matches, only when the whole line is one such read in the closed form of `READ` (`builder_no_tests.py`) | `loop-builder` only |
 | `guard_issue_create` | An issue created on a guarded repo by anyone but `issue-publisher`: `gh`/`glab issue create`, `gh`/`glab api` writes to an issues endpoint, `curl`/`wget`/`http`/`xh` writes to a GitHub or GitLab issues endpoint, an MCP `*create_issue` tool | Repos in `guarded_repos` |
 | `spawn_guard` | A phase prompt (or description) that names a gate command, from the profile's `gate_patterns` | Spawns of the guarded loop agents |
 | `loop_running` | A question to the user (`AskUserQuestion`) while a loop runs unattended | The looping session |
@@ -88,7 +88,10 @@ stay out of reach by design:
   assignments (`$x = …`), here-strings, backslash paths, and backtick
   line breaks for the parser. It exempts the commands that only read or print
   text (`Get-Content`, `Select-String`, …) from the test guard only when
-  the whole command is made of them. Other PowerShell forms can hide a
+  the whole command is made of them. `sed -n`, `cmp`, `file` and
+  `python -m py_compile` on a file named like a test command pass only in
+  the Git Bash form of `skills/loop-issues/RENDEZVOUS.md`; plain PowerShell
+  stays refused. Other PowerShell forms can hide a
   command, for example: `try { … }`, `Start-Process`, `[string]$x = …`, a
   setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`), a backtick
   escape inside double quotes (``"a`nb"``).
