@@ -40,38 +40,48 @@ completes the parts it names:
   autonomously"), launch nothing and end there.
 - **Run dir** — no scratchpad there: create it in the system's temporary
   directory, never in a folder of the repository.
-- **Launch** — only when this run launches an app that listens on a port,
-  once the run dir exists. A target the user hands in is used as it is; a
-  CLI or TUI target skips this bullet and the next. From the project's
-  directory, instead of a background shell:
+
+## Launch and stop the app
+
+The only way to start an app that listens on a port, on every platform.
+
+- **Launch** — only when this run launches such an app, once the run dir
+  exists. A target the user or the caller hands in already running is used as
+  it is; a CLI or TUI target skips this section. From the project's directory:
   `skillhead slot qa-up <run-dir>/qa-stack.md <run-dir>/app.log '<launch command>' <port>…`,
-  with every port the launch pack or the user gives; none known: **stop and
-  ask**. Several processes go in that one
-  command, `<first> & <second> & wait`: without `wait`, a process that ends
-  early could leave the others out of reach of the stop.
-  `skillhead` is not on the `PATH`: it is `bin/skillhead` in the plugin, two
-  folders above this skill's. Run it with `bash`; in PowerShell:
+  with every port the app listens on; none known: **stop and ask**. Several
+  processes go in that one command, `<first> & <second> & wait`: without
+  `wait`, a process that ends early could leave the others out of reach of
+  the stop.
+  Exit 2 names a port already held, by an app this run did not start:
+  **stop and ask**.
+  On Copilot CLI, `skillhead` is not on the `PATH`: it is `bin/skillhead` in
+  the plugin, two folders above this skill's. Run it with `bash`; in
+  PowerShell:
   `& "$(git --exec-path)/../../../bin/bash.exe" "<plugin>/bin/skillhead" slot …`,
   each quote inside the launch command a doubled single quote
   (`'A=''b c'' npm run dev'`): Windows PowerShell drops inner double quotes.
-  Single quotes stop `$` from expanding: leave such a value unquoted
+  Those single quotes stop `$` from expanding: leave such a value unquoted
   (`'PORT=$P npm run dev'`).
-  Exit 2 names a port already held, by an app this run did not start:
-  **stop and ask**.
-- **Stop** — on every exit, before the verdict, the same way:
-  `skillhead slot qa-down <run-dir>/qa-stack.md`. It cannot reach what the
+- **Stop** — on every exit, before the verdict, only when this run wrote
+  `<run-dir>/qa-stack.md`: `skillhead slot qa-down <run-dir>/qa-stack.md`.
+  Never name the loop's own `qa-stack.md`. The command cannot reach what the
   launch command handed to another program, as `docker compose up` does:
   first stop what this run started there with that program's own command
-  (`docker compose stop <service>…`). Copilot's own stop command
-  and the end of the session leave the app running. Exit 2 names a port
-  still held: write it in the report, end no process by its port.
+  (`docker compose stop <service>…`). Exit 2 names a port still held: write
+  it in the report, end no process by its port.
+  On Copilot CLI, its own stop command and the end of the session leave the
+  app running.
 
 ## Phase 1 — Scope
 
 1. **Get a target.** Prefer one handed in by the caller (URL, base API URL,
-   binary/command, TUI launch command). If none, look for a project skill that
-   launches the app, or invoke `/run`. If no launch path is known, **stop and
-   ask** — never improvise unknown boot commands.
+   binary/command, TUI launch command). If none, take the
+   launch command and the ports from the project skill that launches the app,
+   or invoke `/run` with the request to give the command and the ports and to
+   start nothing. Neither starts an app that listens on a port: item 5 does,
+   once the run dir exists. Command or ports unknown, or a port already held:
+   **stop and ask** — never improvise unknown boot commands.
 2. **Confirm non-production.** Inspect the target: URL host, the actual `.env`
    connection strings (a file labelled "test" can still point at prod — verify
    the string, not the filename), the DB it hits. If anything smells like prod,
@@ -91,7 +101,8 @@ completes the parts it names:
    `loop-reports/` are refused.
    `take_screenshot` saves to `<repo>/.qa-shots/<id>/`, then `mv` the files to
    `<run-dir>/evidence/`; never commit `.qa-shots/`.
-5. **Smoke the target.** UI surface: first `list_pages` and note the pageIds —
+5. **Smoke the target.** An app this run must start first: "Launch and stop
+   the app" above. UI surface: first `list_pages` and note the pageIds —
    the pre-QA tab set the teardown (Phase 5) returns to. Drive one real end-to-end round trip per surface with
    the actual credentials — log in, hit one authenticated endpoint, run one
    real command — and capture the artifact to `evidence/`. A failed smoke means
@@ -101,8 +112,8 @@ completes the parts it names:
    **Waiting, never a `sleep` loop** (a hook refuses it). A service that is
    starting: ONE bounded command, `curl -sf --retry 60 --retry-delay 2
    --retry-all-errors --retry-connrefused --max-time 2 <url>/health`. A
-   long-lived process (dev server): start it with `run_in_background`, then
-   probe it that way. The assault agents: spawn them with `Agent`, then end
+   long-lived process that listens on no port (a worker): start it with
+   `run_in_background`. The assault agents: spawn them with `Agent`, then end
    your turn; each one's completion wakes you. Never poll for their evidence
    files.
 
@@ -193,7 +204,7 @@ sequential, **Verifier first, then Breaker**.
 Verifier prompt template:
 
 > You are a merciless QA verifier.
-> TARGET: {{target url/command + how to reach/launch it, credentials}}
+> TARGET: {{target url/command, how to reach it, credentials; how to launch it for a CLI or TUI only}}
 > ALLOWLIST: you may touch ONLY these hosts/paths: {{allowlist}}. Never follow a
 > link or request to any other host. Any external address you type (URL, domain,
 > e-mail domain, webhook) uses only `.invalid`/`.test` or `example.com|org|net`.
@@ -230,7 +241,7 @@ Breaker prompt template:
 
 > You are a merciless exploratory tester. Goal: BREAK the target and find as many
 > real bugs as possible.
-> TARGET: {{target url/command + how to reach/launch it, credentials}}
+> TARGET: {{target url/command, how to reach it, credentials; how to launch it for a CLI or TUI only}}
 > ALLOWLIST: touch ONLY {{allowlist}} — never any other host.
 > Typed external addresses (URL, domain, mail, webhook): `.invalid`, `.test`, `example.com|org|net` only,
 > never an invented domain (`exémple.fr`, `acme.fr`) or IDN variant; local SSRF probes stay allowed.
@@ -302,6 +313,8 @@ you confirmed on disk; BLOCKED rows carry a stated reason.
 writing the verdict, `list_pages`, then `close_page` every page outside the
 pre-QA set noted at the smoke (Phase 1) — the agents' leftovers included. The
 browser is back to its pre-QA tab set; a tab left open is an unfinished run.
+Then stop the app if this run launched it ("Launch and stop the app"). On
+Claude Code, also stop each background task this run started.
 
 ## Common rationalizations (parent-facing)
 
