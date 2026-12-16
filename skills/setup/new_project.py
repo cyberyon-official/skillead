@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays down the agent-ready structure of templates/project/ in a directory.
 
-  python3 skills/initialize/new_project.py <dir> [--name NAME] [--forge github|gitlab]
+  python3 skills/setup/new_project.py <dir> [--name NAME] [--forge github|gitlab]
                          [--type web|app|headless] [--mode draft|automerge]
                          [--default-branch main] [--only PATH]... [--no-git] [--dry-run]
 
@@ -12,7 +12,7 @@ different from it. Rerun with the same options after a plugin update:
 absent files are written, or only those named with --only.
 Stack-agnostic: fill ci/gates.json, docs/agents/toolchain.md and
 .claude/skills/verify/SKILL.md for the project's stack afterwards —
-/skillhead:initialize does it with you. --dry-run lists what would be
+/skillhead:setup does it with you. --dry-run lists what would be
 written and what is already there, and changes nothing.
 """
 import argparse
