@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "bash": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillhead\" copilot_guard || exit 0",
-            "powershell": "& \"$(git --exec-path)/../../../bin/bash.exe\" \"$env:CLAUDE_PLUGIN_ROOT/bin/skillhead\" copilot_guard powershell; exit 0"
+            "bash": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" copilot_guard || exit 0",
+            "powershell": "& \"$(git --exec-path)/../../../bin/bash.exe\" \"$env:CLAUDE_PLUGIN_ROOT/bin/skillead\" copilot_guard powershell; exit 0"
           }
         ]
       }

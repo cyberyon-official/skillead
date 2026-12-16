@@ -1,7 +1,7 @@
 # Project template
 
-The starting structure for any project driven by `/skillhead:issue` and
-`/skillhead:loop-issues`, whatever the stack: the project brings its commands; the
+The starting structure for any project driven by `/skillead:issue` and
+`/skillead:loop-issues`, whatever the stack: the project brings its commands; the
 template brings one place for each rule and the guards that hold them.
 
 ```sh
@@ -9,7 +9,7 @@ python3 skills/setup/new_project.py ../my-project --name "My project" --forge gi
 python3 skills/setup/new_project.py ../existing-project   # adds, never overwrites
 ```
 
-In Claude Code and GitHub Copilot CLI, `/skillhead:setup` runs this
+In Claude Code and GitHub Copilot CLI, `/skillead:setup` runs this
 generator with facts read from the repository and the project type you
 choose, then fills the gate for the stack.
 

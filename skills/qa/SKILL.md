@@ -48,23 +48,23 @@ The only way to start an app that listens on a port, on every platform.
 - **Launch** — only when this run launches such an app, once the run dir
   exists. A target the user or the caller hands in already running is used as
   it is; a CLI or TUI target skips this section. From the project's directory:
-  `skillhead slot qa-up <run-dir>/qa-stack.md <run-dir>/app.log '<launch command>' <port>…`,
+  `skillead slot qa-up <run-dir>/qa-stack.md <run-dir>/app.log '<launch command>' <port>…`,
   with every port the app listens on; none known: **stop and ask**. Several
   processes go in that one command, `<first> & <second> & wait`: without
   `wait`, a process that ends early could leave the others out of reach of
   the stop.
   Exit 2 names a port already held, by an app this run did not start:
   **stop and ask**.
-  On Copilot CLI, `skillhead` is not on the `PATH`: it is `bin/skillhead` in
+  On Copilot CLI, `skillead` is not on the `PATH`: it is `bin/skillead` in
   the plugin, two folders above this skill's. Run it with `bash`; in
   PowerShell:
-  `& "$(git --exec-path)/../../../bin/bash.exe" "<plugin>/bin/skillhead" slot …`,
+  `& "$(git --exec-path)/../../../bin/bash.exe" "<plugin>/bin/skillead" slot …`,
   each quote inside the launch command a doubled single quote
   (`'A=''b c'' npm run dev'`): Windows PowerShell drops inner double quotes.
   Those single quotes stop `$` from expanding: leave such a value unquoted
   (`'PORT=$P npm run dev'`).
 - **Stop** — on every exit, before the verdict, only when this run wrote
-  `<run-dir>/qa-stack.md`: `skillhead slot qa-down <run-dir>/qa-stack.md`.
+  `<run-dir>/qa-stack.md`: `skillead slot qa-down <run-dir>/qa-stack.md`.
   Never name the loop's own `qa-stack.md`. The command cannot reach what the
   launch command handed to another program, as `docker compose up` does:
   first stop what this run started there with that program's own command
@@ -304,7 +304,7 @@ Complete `<run-dir>/matrix.md`:
      exactly what went unverified. An all-BLOCKED run is never a clean GO.
    Medium/Low findings and BLOCKED rows are listed as reservations.
    The verdict file opens on `## Verdict` then `**<WORD>.**`:
-   `skillhead merge_gate` reads only that.
+   `skillead merge_gate` reads only that.
 
 **Completion:** every PASS/FAIL verdict and every finding points to an artifact
 you confirmed on disk; BLOCKED rows carry a stated reason.

@@ -105,7 +105,7 @@ class Bypass(HookCase):
                   "git commit \\\n  --no-verify -m x",
                   "cat > f <<EOF\nx\nEOF\njq . <<<y\ngit commit --no-verify -F f",
                   "echo \"1<<2\"\ngit commit --no-verify -m x"]:
-            self.expect("deny", self.script, self.command(c, agent="skillhead:loop-builder"))
+            self.expect("deny", self.script, self.command(c, agent="skillead:loop-builder"))
 
     def test_plain_git_passes(self):
         for c in ["git commit -m x", 'git commit -am "doc: forbid --no-verify"',
@@ -113,7 +113,7 @@ class Bypass(HookCase):
                   "git status -uno", "git log -n 5", "git diff --name-only", "git commit -uno -m x",
                   "git commit -amn", "git commit -m \"it's x\" && git log --format='%h' -n 5",
                   "git commit -F- <<'EOF'\nRefuses git commit --no-verify.\nEOF"]:
-            self.expect("pass", self.script, self.command(c, agent="skillhead:loop-builder"))
+            self.expect("pass", self.script, self.command(c, agent="skillead:loop-builder"))
 
     def test_scoped_to_the_loop(self):
         c = "git commit --no-verify -m x"
@@ -166,7 +166,7 @@ class IssueGuard(HookCase):
         option = {"CLAUDE_PLUGIN_OPTION_GUARDED_REPOS": "o/q g/p"}
         self.expect("deny", ISSUE_GUARD, self.command("gh issue create -R g/p -t x"), env=option)
         self.expect("pass", ISSUE_GUARD, self.command("gh issue create -R g/p -t x",
-                                                      agent="skillhead:issue-publisher"), env=option)
+                                                      agent="skillead:issue-publisher"), env=option)
         self.expect("pass", ISSUE_GUARD, self.command("gh issue create -R z/z -t x"), env=option)
 
 
@@ -668,8 +668,8 @@ class SpawnGuard(HookCase):
                   "cargo via mbx, CARGO_TARGET_DIR unset; touched crates: api-key, member"]:
             self.expect("pass", self.script, spawn("loop-builder", p), env=env)
         self.expect("pass", self.script, spawn("loop-mechanic", "cargo check --workspace --all-targets"), env=env)
-        self.expect("deny", self.script, spawn("skillhead:loop-builder", "run cargo check -p member"), env=env)
-        self.expect("pass", self.script, spawn("skillhead:loop-mechanic", "cargo check --workspace"), env=env)
+        self.expect("deny", self.script, spawn("skillead:loop-builder", "run cargo check -p member"), env=env)
+        self.expect("pass", self.script, spawn("skillead:loop-mechanic", "cargo check --workspace"), env=env)
 
     def test_generic_defaults(self):
         for p in ["run `pytest -q` first", "then npm run lint", "go test ./...", "./gradlew test",
@@ -697,10 +697,10 @@ class BuilderNoTests(HookCase):
         env = {"LOOP_PROFILE": str(PROFILE)}
         for c in ["cargo t", "cd x && cargo nextest run -p billing", 'bash -c "pnpm -C apps/webapp test"',
                   "ci/check", "cargo nextest run -p api -E 'binary(/_unit$/) | all()'"]:
-            self.expect("deny", self.script, self.command(c, agent="skillhead:loop-builder"), env=env)
+            self.expect("deny", self.script, self.command(c, agent="skillead:loop-builder"), env=env)
         for c in ["cargo nextest run -p api -E 'binary(/_unit$/)' 2>&1 | tail -40",
                   "cargo check -p x --all-targets", "cargo fmt --all"]:
-            self.expect("pass", self.script, self.command(c, agent="skillhead:loop-builder"), env=env)
+            self.expect("pass", self.script, self.command(c, agent="skillead:loop-builder"), env=env)
 
     def test_generic_defaults(self):
         for c in ["pytest -x", "python -m pytest", "npm test", "yarn run test", "go test ./...", "mvn verify",
@@ -710,7 +710,7 @@ class BuilderNoTests(HookCase):
             self.expect("pass", self.script, self.command(c, agent="loop-builder"))
 
     def test_other_agents_may_test(self):
-        for agent in (None, "skillhead:loop-mechanic", "general-purpose"):
+        for agent in (None, "skillead:loop-mechanic", "general-purpose"):
             self.expect("pass", self.script, self.command("pytest -x", agent=agent))
 
 

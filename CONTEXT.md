@@ -1,4 +1,4 @@
-# skillhead — shared vocabulary
+# skillead — shared vocabulary
 
 The words the `issue` and `loop-issues` skills, their agents and their
 hooks use for roles, artefacts and gates. A skill, a spawn prompt or a
@@ -76,12 +76,12 @@ The repo's `.claude/skills/verify/SKILL.md`: gates, per-slot values, how to star
 The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes.
 
 **Project type**:
-What `/skillhead:setup` configures a new project for: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). A project of several kinds takes the first that applies, in that order. It is not a surface `qa` tests.
+What `/skillead:setup` configures a new project for: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). A project of several kinds takes the first that applies, in that order. It is not a surface `qa` tests.
 
 ### Distribution
 
 **Packaging**:
-What one platform (Claude Code, GitHub Copilot CLI) reads to install skillhead: its manifest and its platform-specific files. It points to the shared skills and agents and never holds a copy.
+What one platform (Claude Code, GitHub Copilot CLI) reads to install skillead: its manifest and its platform-specific files. It points to the shared skills and agents and never holds a copy.
 
 ## Relationships
 

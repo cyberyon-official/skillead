@@ -62,13 +62,13 @@ class StateSpec(unittest.TestCase):
 
 class AgentsTable(unittest.TestCase):
     def test_every_agent_row_has_a_file_and_a_budget_or_none(self):
-        rows = re.findall(r"^\|[^|]*\| `(?:skillhead:)?([a-z-]+)` \|", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.M)
+        rows = re.findall(r"^\|[^|]*\| `(?:skillead:)?([a-z-]+)` \|", (SKILL / "SKILL.md").read_text(encoding="utf-8"), re.M)
         self.assertTrue(rows, "no agent rows in SKILL.md § Agents")
         files = {p.stem for p in (PLUGIN / "agents").glob("*.md")}
         for name in rows:
             self.assertIn(name, files, f"SKILL.md names agent {name}, agents/ has no {name}.md")
-        self.assertGreater(state.budget("skillhead:loop-builder"), 0)
-        self.assertEqual(state.budget("skillhead:loop-builder"), state.budget("loop-builder"))
+        self.assertGreater(state.budget("skillead:loop-builder"), 0)
+        self.assertEqual(state.budget("skillead:loop-builder"), state.budget("loop-builder"))
 
 
 class SectionReferences(unittest.TestCase):

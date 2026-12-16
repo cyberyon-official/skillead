@@ -1,9 +1,9 @@
 ---
 name: verify
-description: Launch pack of skillhead — how to run, seed, probe and stop the application locally, per loop slot. Read before any QA, e2e run or local launch of the app.
+description: Launch pack of skillead — how to run, seed, probe and stop the application locally, per loop slot. Read before any QA, e2e run or local launch of the app.
 ---
 
-# Launch pack — skillhead
+# Launch pack — skillead
 
 Authoritative for `/loop-issues` (Step 0, QA launch pack) and for `qa`.
 Every missing value is a line to add in the next lot. `<s>` = slot

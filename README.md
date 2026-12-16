@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="logo.png" alt="skillhead logo: a skull wearing a spiked helmet marked SKILL" width="220">
+  <img src="logo.png" alt="skillead logo: a head in profile with a visible brain, a light blue arrow rising out of it" width="220">
 </p>
 
-<h1 align="center">skillhead</h1>
+<h1 align="center">skillead</h1>
 
 Claude Code skills that take a need from a loose description to a merged
 change, with review, QA and a single MR to the default branch — and a
@@ -15,47 +15,50 @@ Windows.
 
 ## Credits
 
-skillhead is built on [Romain Baumier](https://github.com/rbaumier)'s
+skillead is built on [Romain Baumier](https://github.com/rbaumier)'s
 [`rbaumier/skills`](https://github.com/rbaumier/skills). The `/issue` and
 `/loop-issues` workflows — the contract reviewed before any code, the
 review loop, the integration branch, the QA gate — are his design, as is
 the "one rule, one place" project structure the template follows.
-skillhead keeps those two workflows and the skills they load, and makes
+skillead keeps those two workflows and the skills they load, and makes
 them portable: stdlib Python hooks, a per-project profile instead of a
 hard-wired stack, a Claude Code plugin. Thanks, Romain.
 
 ## Install
 
-skillhead is a plugin for Claude Code and for GitHub Copilot CLI; this
+skillead is a plugin for Claude Code and for GitHub Copilot CLI; this
 repository is also its marketplace.
+
+**Already using it under its old name?** Do not start here: go to the
+"Coming from…" section below.
 
 ### Claude Code
 
 ```
-/plugin install skillhead --marketplace cyberyon-official/skillhead
+/plugin install skillead --marketplace cyberyon-official/skillead
 ```
 
 On Claude Code before 2.1.275, in two steps:
 
 ```
-/plugin marketplace add cyberyon-official/skillhead
-/plugin install skillhead@skillhead
+/plugin marketplace add cyberyon-official/skillead
+/plugin install skillead@skillead
 ```
 
-Optional: `claude plugin configure skillhead` sets `guarded_repos`, the
-`owner/repo` list where only the `/skillhead:issue` publisher may create
+Optional: `claude plugin configure skillead` sets `guarded_repos`, the
+`owner/repo` list where only the `/skillead:issue` publisher may create
 issues.
 
 ### GitHub Copilot CLI
 
 ```sh
-copilot plugin marketplace add cyberyon-official/skillhead
-copilot plugin install skillhead@skillhead
+copilot plugin marketplace add cyberyon-official/skillead
+copilot plugin install skillead@skillead
 ```
 
-Then invoke a skill by name in a session: `/skillhead:issue <your ask>`.
+Then invoke a skill by name in a session: `/skillead:issue <your ask>`.
 
-Optional: to let only the `/skillhead:issue` publisher create issues on
+Optional: to let only the `/skillead:issue` publisher create issues on
 some repositories, set their `owner/repo` list in an environment variable
 before you start Copilot:
 
@@ -84,7 +87,7 @@ What differs on Copilot:
 | `loop-issues` works outside the project folder and runs many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
 | A role has no limit on its number of turns | The loop still flags a phase that passes its time budget. |
 | `qa` has no `/run` skill to fall back on when the project has no usable launch pack | It asks you how to launch the app. Give the target with the command, or fill in `.claude/skills/verify/SKILL.md`. |
-| `setup`, `qa` and `loop-issues` do not start from `copilot -p "/skillhead:…"`: Copilot passes the command on as plain text | Type it in a session. |
+| `setup`, `qa` and `loop-issues` do not start from `copilot -p "/skillead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
 | `setup` reads its generator and the template files it compares outside the project folder, and Copilot asks before the dry run, before the write and before it reads those files | Allow them. If you deny the dry run or the write, the generator writes nothing. |
@@ -93,14 +96,43 @@ What differs on Copilot:
 | A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |
 | A role may run on your session's model instead of the one it names (Opus; Sonnet for the loop's shipper and mechanic): your plan lacks it, the session is on Auto, or Copilot does not recognise the name | Pick Opus with `/model` before you start. `loop-issues` stops at once when the session itself is not on Opus 5.5, as on Claude Code. |
 | A role's effort level is ignored | It follows the session's. |
-| A project or personal skill of the same name hides skillhead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
+| A project or personal skill of the same name hides skillead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
+
+## Coming from skillhead
+
+- **Claude Code**: run these two commands, not the install commands above.
+  The plugin and its guards are off until the second one is done. Your
+  saved options are kept, with Claude Code 2.1.193 or later.
+
+  ```sh
+  claude plugin marketplace update skillhead
+  claude plugin install skillead@skillhead
+  ```
+
+  If you had installed it for one project only, run them in that project
+  and add `--scope project` to the second. Then start a new session.
+
+  The marketplace keeps its old name on your machine. For later updates:
+
+  ```sh
+  claude plugin marketplace update skillhead
+  claude plugin update skillead@skillhead
+  ```
+
+- **Do not remove the old marketplace in Claude Code**: that deletes your
+  saved options.
+- **Copilot CLI**: run `copilot plugin uninstall skillhead`, then
+  `copilot plugin marketplace remove skillhead`, then the Copilot install
+  commands above. Then start a new session.
+- **Your own permission rules**: replace the `skillhead` command and the
+  `skillhead:` prefix with `skillead` and `skillead:`.
 
 ## What's inside
 
 | Skill | What it does |
 |---|---|
-| `/skillhead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub or GitLab. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
-| `/skillhead:loop-issues` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. |
+| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub or GitLab. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
+| `/skillead:loop-issues` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |
@@ -110,8 +142,8 @@ What differs on Copilot:
 | `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
 | `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run Claude Code's hooks there |
 | `skills/<name>/` | The skills; `skills/loop-issues/hooks/` holds the hook scripts |
-| `agents/` | The ten pinned agents, invoked as `skillhead:<name>` |
-| `bin/skillhead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillhead state tick <state.md>`) |
+| `agents/` | The ten pinned agents, invoked as `skillead:<name>` |
+| `bin/skillead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillead state tick <state.md>`) |
 
 `CONTEXT.md` defines the vocabulary the skills share (roles, contract, gates).
 
@@ -122,7 +154,7 @@ already set up. In a Claude Code or GitHub Copilot CLI session, from the
 project's directory:
 
 ```
-/skillhead:setup
+/skillead:setup
 ```
 
 It infers the name, forge and default branch from the repository, asks the
@@ -132,10 +164,12 @@ toolchain guide for the detected stack, runs the merge gate, and leaves the
 commit to you.
 
 To upgrade a project, first update the plugin, with
-`claude plugin marketplace update skillhead` then
-`claude plugin update skillhead@skillhead` on Claude Code, or
-`copilot plugin update skillhead` on Copilot CLI. Then, in a new session,
-run `/skillhead:setup` again in each project: it shows how the project
+`claude plugin marketplace update skillead` then
+`claude plugin update skillead@skillead` on Claude Code, or
+`copilot plugin update skillead` on Copilot CLI. If you installed it under
+its old name, follow the "Coming from…" section first; on Claude Code, the
+update commands given there replace these two. Then, in a new session, run
+`/skillead:setup` again in each project: it shows how the project
 differs from the current template, proposes the absent files and an edit for
 each file that differs, and applies only what you accept. It proposes no
 change to the project's own files: gate list, glossary, product and design

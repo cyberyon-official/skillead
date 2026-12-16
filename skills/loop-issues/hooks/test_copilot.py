@@ -17,7 +17,7 @@ from test_hooks import HAS_SHELL, ISSUE_GUARD, HookCase, git  # noqa: E402
 COPILOT_GUARD = HOOKS.parents[2] / ".github" / "plugin" / "guard.py"
 GUARDED = {"CLAUDE_PLUGIN_OPTION_GUARDED_REPOS": "g/p"}
 TEMPLATE_PROFILE = HOOKS.parents[2] / "templates" / "project" / ".claude" / "loop-issues.json"
-BUILDER = "skillhead:loop-builder"
+BUILDER = "skillead:loop-builder"
 
 
 def git_bash(body, opening="$env:SH = @'", variable="SH"):
@@ -54,7 +54,7 @@ class CopilotGuard(HookCase):
         create = {"command": "gh issue create -R g/p -t x"}
         here = {"command": "gh issue create -t x"}
         project = {"project_id": "g%2Fp"}
-        publisher, scoper = "skillhead:issue-publisher", "skillhead:issue-scoper"
+        publisher, scoper = "skillead:issue-publisher", "skillead:issue-scoper"
         # (expected, caller, Copilot's tool name, tool input, guarded_repos)
         actions = [
             ("pass", publisher, "Bash", create, "g/p"),
@@ -110,7 +110,7 @@ class CopilotGuard(HookCase):
         question = {"question": "Which one?", "choices": ["a", "b"]}
         gate = {"name": "n", "description": "build", "prompt": "run python ci/check.py"}
         clean = {"name": "n", "description": "build", "prompt": "Issue 12, slot 1."}
-        mechanic, helper = "skillhead:loop-mechanic", "general-purpose"
+        mechanic, helper = "skillead:loop-mechanic", "general-purpose"
         # (expected, loop running, caller, tool, tool input, spawned role, shared script)
         actions = [
             ("deny", True, None, "Bash", bypass, None, "refuse_hook_bypass"),
@@ -260,7 +260,7 @@ class CopilotGuard(HookCase):
 
     @unittest.skipUnless(HAS_SHELL, "needs a POSIX shell")
     def test_loop_is_marked_under_copilots_session(self):
-        launcher = HOOKS.parents[2] / "bin" / "skillhead"
+        launcher = HOOKS.parents[2] / "bin" / "skillead"
         question = self.payload("AskUserQuestion", {"question": "Which one?"})
 
         def loop_running(mode, **session):
