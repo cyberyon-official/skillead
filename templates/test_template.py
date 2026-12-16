@@ -400,9 +400,39 @@ class Template(unittest.TestCase):
                 check = guards(target)
                 self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
-    def test_repo_and_template_share_the_adr_rules(self):
+    def test_gate_lines_are_delivered_before_the_next_command_runs(self):
+        target = self.tmp / "display"
+        generate(target, "--no-git")
+        red_command = "cp output.txt second.txt && echo $((40 + 2)) && exit 3"
+        (target / "ci" / "gates.json").write_text(json.dumps({"steps": [
+            {"name": "first", "run": "cp output.txt first.txt"},
+            {"name": "lint", "run": ""},
+            {"name": "second", "run": red_command},
+        ]}), encoding="utf-8")
+        # Copies at import: unittest flushes the output after the first test.
+        (target / "ci" / "guards" / "test_probe.py").write_text(
+            "import shutil\nshutil.copy('output.txt', 'guards.txt')\n", encoding="utf-8")
+        env = {name: value for name, value in os.environ.items() if name != "PYTHONUNBUFFERED"}
+        with open(target / "output.txt", "wb") as output:
+            check = subprocess.run([sys.executable, str(target / "ci" / "check.py")], cwd=target, env=env,
+                                   stdout=output, stderr=subprocess.STDOUT)
+
+        first, second, at_guards, final = ((target / f"{name}.txt").read_text(encoding="utf-8")
+                                           for name in ("first", "second", "guards", "output"))
+        self.assertIn("→ first\n", first)
+        self.assertNotIn("✓ first", first)
+        self.assertRegex(second, r"(?s)✓ first .*→ second\n")
+        self.assertRegex(at_guards, r"(?s)✗ second .*— guards")
+        self.assertIn("· lint: no command", final)
+        self.assertNotIn("→ lint", final)
+        self.assertRegex(final, r"✗ second \(exit 3, \d+ s\): " + re.escape(red_command) + r"\n    42\n")
+        self.assertIn("RED: second", final)
+        self.assertEqual(check.returncode, 1, final)
+
+    def test_repo_and_template_share_their_files(self):
         project = REPO / "templates" / "project"
-        for name in ("docs/adr/0000-template.md", "ci/guards/test_repo_rules.py", "docs/adr/README.md"):
+        for name in ("docs/adr/0000-template.md", "ci/guards/test_repo_rules.py", "docs/adr/README.md",
+                     "ci/check.py"):
             # The rows of the index are each project's own.
             ours, theirs = ((root / name).read_text(encoding="utf-8").split("\n| No. |")[0]
                             for root in (REPO, project))

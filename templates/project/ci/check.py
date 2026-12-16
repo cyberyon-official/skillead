@@ -64,6 +64,7 @@ def run_steps(steps, cwd=ROOT, out=sys.stdout):
         if not command:
             print(f"· {name}: no command in ci/gates.json, skipped", file=out)
             continue
+        print(f"→ {name}", file=out)
         start = time.monotonic()
         argv = shell_argv(command)
         result = subprocess.run(argv if argv else command, shell=argv is None, cwd=cwd,
@@ -90,7 +91,8 @@ def run_guards(verbosity=1):
 def main(argv):
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8")
+            # Through a pipe, lines would otherwise arrive late.
+            stream.reconfigure(encoding="utf-8", line_buffering=True)
         except (AttributeError, ValueError):
             pass
     steps = load_steps(CI / "gates.json")
