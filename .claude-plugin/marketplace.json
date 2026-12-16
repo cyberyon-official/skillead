@@ -1,13 +1,14 @@
 {
-  "name": "skillhead",
+  "name": "skillead",
   "owner": {
     "name": "Guillaume Chauvet",
     "email": "contact@cyberyon.pro"
   },
-  "description": "skillhead: Claude Code workflows that take a loose need to a merged change.",
+  "description": "skillead: Claude Code workflows that take a loose need to a merged change.",
+  "renames": {"skillhead": "skillead"},
   "plugins": [
     {
-      "name": "skillhead",
+      "name": "skillead",
       "source": "./",
       "description": "Portable /issue and /loop-issues workflows: minimal issues, then an autonomous implementation loop with review, QA and one MR."
     }

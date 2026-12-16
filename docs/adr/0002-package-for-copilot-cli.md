@@ -4,7 +4,7 @@ Status: Proposed
 
 ## Context
 
-skillhead ships as a Claude Code plugin. GitHub Copilot users want its
+skillead ships as a Claude Code plugin. GitHub Copilot users want its
 skills too, the method skills first and the workflows later. Copilot has
 several surfaces and manifest formats, and they do not allow the same
 things: the issue workflow must stop for the user's approval before it
@@ -45,5 +45,5 @@ Rejected:
   requirements table both name it; the guard
   `copilot_packaging_matches_the_skills` fails when they differ, or when
   the skill is missing or duplicated.
-- Copilot has no skillhead hook until one is written for it. The README
+- Copilot has no skillead hook until one is written for it. The README
   lists what differs on Copilot.

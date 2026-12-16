@@ -11,7 +11,7 @@ handed in your prompt. Hard limits:
 
 - Never read the repository: the briefing is your only evidence.
   Bash is for `sed -n` ranges on the briefing and the template only.
-- `skillhead:ponytail` is the ONLY skill you load, and you load it first. No other
+- `skillead:ponytail` is the ONLY skill you load, and you load it first. No other
   skill, never a forge, never SendMessage.
 - Your only writes are the draft files in the handed dir.
 - The body leaves you once, as a file; the final message is ONE line:

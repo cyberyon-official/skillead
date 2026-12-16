@@ -104,7 +104,7 @@ def run_dir() -> Path:
 
 
 def bare_agent(name) -> str:
-    """`skillhead:loop-builder` → `loop-builder`: plugin agents carry the plugin's prefix."""
+    """`skillead:loop-builder` → `loop-builder`: plugin agents carry the plugin's prefix."""
     return str(name or "").rsplit(":", 1)[-1]
 
 
@@ -223,7 +223,7 @@ DEFAULT_TEST_PATTERNS = [
     r"\b(ctest|rspec|phpunit)\b",
     r"\bmix +test\b",
     r"\bswift +test\b",
-    r"\b(skillhead +slot|slot\.py) +gate\b",
+    r"\b(skillead +slot|slot\.py) +gate\b",
 ]
 
 # Commands a phase prompt must not name: the brief owns each phase's gates.

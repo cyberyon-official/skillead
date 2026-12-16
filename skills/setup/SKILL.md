@@ -1,15 +1,15 @@
 ---
 name: setup
 description: >-
-  Lay down the skillhead project structure (pointer CLAUDE.md, guides, ADRs,
+  Lay down the skillead project structure (pointer CLAUDE.md, guides, ADRs,
   launch pack, hook profile, merge gate) in a new or existing repository, then
   fill the merge gate for its stack, or upgrade a project already set up. Use
-  when the user asks to bootstrap, set up or upgrade a project for skillhead.
+  when the user asks to bootstrap, set up or upgrade a project for skillead.
 argument-hint: "[dir] [--name NAME] [--forge github|gitlab] [--type web|app|headless] [--mode draft|automerge] [--default-branch BRANCH]"
 disable-model-invocation: true
 ---
 
-# /skillhead:setup
+# /skillead:setup
 
 `new_project.py`, next to this file, is the only thing that writes the template; this skill runs
 it with the right facts and fills in what a script cannot guess. The script never
@@ -33,7 +33,7 @@ completes the parts it names:
   available" or "away", "work autonomously") or an unattended run is neither:
   stop, write nothing. Declining files or edits, even all of them, is an
   answer: leave those as they are and go on with the workflow.
-- **`skillhead new_project`** — not on the `PATH` there: run
+- **`skillead new_project`** — not on the `PATH` there: run
   `python3 <this skill's folder>/new_project.py` instead (`python` or
   `py -3` on Windows), with the same arguments.
 
@@ -59,7 +59,7 @@ and show where it came from:
 
 ## 2. Preview, then write
 
-1. Run `skillhead new_project <dir> <flags> --dry-run` and show the user the
+1. Run `skillead new_project <dir> <flags> --dry-run` and show the user the
    facts, the project type among them on a first setup, the files it would
    write, and the existing ones, identical or different. Already set up:
    leave the numbered ADRs from `0001` on out of the files to write, because

@@ -23,11 +23,11 @@ class RegisteredHooks(HookCase):
         slot.mkdir(parents=True)
         Path(f"{slot}.env").write_text("FOO=bar\n", encoding="utf-8")
         self.expect("pass", HOOKS / "loop_running.py", args=["start"], env={"CLAUDE_CODE_SESSION_ID": "s1"})
-        builder = {"session_id": "s1", "cwd": str(self.tmp), "agent_type": "skillhead:loop-builder"}
+        builder = {"session_id": "s1", "cwd": str(self.tmp), "agent_type": "skillead:loop-builder"}
         env = dict(self.env, CLAUDE_PLUGIN_ROOT=str(plugin), CLAUDE_PLUGIN_OPTION_GUARDED_REPOS="g/p")
         if os.name == "nt":
             env["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32") + os.pathsep + env["PATH"]
-        gate = {"subagent_type": "skillhead:loop-builder", "prompt": "run cargo check"}
+        gate = {"subagent_type": "skillead:loop-builder", "prompt": "run cargo check"}
         # (matcher, script): (tool name, tool input, text of the answer)
         calls = {
             ("Bash", "slot env"): ("Bash", {"command": f"cd {slot.as_posix()} && true"}, "slot-1.env"),

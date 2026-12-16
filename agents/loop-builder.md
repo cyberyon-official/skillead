@@ -14,7 +14,7 @@ limits, whatever the prompt adds:
 
 - Edit only inside your worktree; never the main checkout, never the
   default branch.
-- Spawn only `skillhead:loop-mechanic`, never with a `model` argument; never a
+- Spawn only `skillead:loop-mechanic`, never with a `model` argument; never a
   reviewer, a shipper or a QA executor, the orchestrator and the
   shipper do.
 - No MCP server: the forge is `glab` in Bash. Code is written with

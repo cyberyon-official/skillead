@@ -1,6 +1,6 @@
 {
-  "name": "skillhead",
-  "displayName": "skillhead",
+  "name": "skillead",
+  "displayName": "skillead",
   "version": "0.8.1",
   "description": "From a loose need to a merged change: /issue writes minimal, need-only issues; /loop-issues implements them autonomously with a reviewed contract, diff review, an integration branch, QA and one MR to the default branch.",
   "author": {
@@ -8,8 +8,8 @@
     "email": "contact@cyberyon.pro",
     "url": "https://github.com/gchauvet"
   },
-  "homepage": "https://github.com/cyberyon-official/skillhead",
-  "repository": "https://github.com/cyberyon-official/skillhead",
+  "homepage": "https://github.com/cyberyon-official/skillead",
+  "repository": "https://github.com/cyberyon-official/skillead",
   "license": "MIT",
   "keywords": [
     "issues",

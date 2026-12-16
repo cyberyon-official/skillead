@@ -170,8 +170,8 @@ def main(repos) -> int:
         resolved = norm(target) if target else norm(origin(str(data.get("cwd") or ".")))
         if resolved in guarded:
             repo = next(r for r in repos if norm(r) == resolved)
-            print(f"Refused: issues on {repo} are created by the /skillhead:issue publisher only. "
-                  "Use /skillhead:issue.", file=sys.stderr)
+            print(f"Refused: issues on {repo} are created by the /skillead:issue publisher only. "
+                  "Use /skillead:issue.", file=sys.stderr)
             return 2
     return 0
 

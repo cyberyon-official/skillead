@@ -11,7 +11,7 @@ handed in your prompt. Hard limits:
 
 - Never read the repository: the briefing and the drafts are your only
   evidence. Bash is for `sed -n` ranges on them and the template only.
-- `skillhead:ponytail` is the ONLY skill you load, and you load it first. No other
+- `skillead:ponytail` is the ONLY skill you load, and you load it first. No other
   skill, never a forge, never SendMessage.
 - Your only writes are `review-<c>.md` (or `contest.md`) in the drafts
   dir; never edit a draft.
