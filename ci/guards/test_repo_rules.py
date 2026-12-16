@@ -1,4 +1,5 @@
 """Guards on the repo's own docs — the rules CLAUDE.md states, checked by machine."""
+import os
 import re
 import subprocess
 import unittest
@@ -24,11 +25,19 @@ SUPERSEDE = ("\nTo supersede: write a new accepted ADR from docs/adr/0000-templa
 
 
 def git(*args):
-    """Output of git at the repo root, empty on failure."""
-    try:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
-    except OSError:
+    """Output of git at the repo root, empty without a repository or a commit."""
+    if not any((folder / ".git").exists() for folder in (ROOT, *ROOT.parents)):
         return ""
+    try:
+        result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                                env={**os.environ, "LC_ALL": "C"})
+    except OSError as error:
+        raise AssertionError(f"git did not start ({error}), so no accepted ADR was compared with its earlier version. "
+                             "Install git or add it to the PATH, then run the guards again.") from None
+    if result.returncode and "does not have any commits yet" not in result.stderr:
+        raise AssertionError("git could not answer, so no accepted ADR was compared with its earlier version. "
+                             f"Correct what git reports, then run the guards again:\n{result.stderr}")
+    return result.stdout
 
 
 class ClaudeMd(unittest.TestCase):
@@ -110,6 +119,7 @@ class Adrs(unittest.TestCase):
         numbers = [int(p.name[:4]) for p in adrs]
         self.assertEqual(numbers, list(range(1, len(adrs) + 1)), "ADR numbers run from 0001 without gaps")
         index = read("docs/adr/README.md") if exists("docs/adr/README.md") else ""
+        settled = set()  # accepted, or replaced by an ADR that is
         superseded, supersedes = set(), set()  # (old, new) pairs, as each side tells them
         for path in adrs:
             text = path.read_text(encoding="utf-8")
@@ -121,6 +131,13 @@ class Adrs(unittest.TestCase):
             self.assertRegex(index, rf"(?m)^\|.*{re.escape(path.name)}\).*\| *{status} *\| *$",
                              f"{rel(path)}: its row in docs/adr/README.md ends with its status")
 
+            # Raw format keeps the parents a partial fetch cut.
+            statuses = "^Status: " if status == "Proposed" else "^Status: (Accepted|Superseded by )"
+            if "\nparent " in git("log", "--max-parents=0", "-G", statuses, "--format=raw", "--", rel(path)):
+                self.fail(f"{rel(path)}: this checkout has only part of the history, so the accepted version to "
+                          "compare with may be missing. Fetch the whole history, then run the guards again: "
+                          "git fetch --unshallow\n"
+                          "In CI: \"fetch-depth: 0\" for actions/checkout, GIT_DEPTH: \"0\" for GitLab.")
             # Not HEAD: a committed edit is already in it.
             accepted = git("log", "--reverse", "-G", "^Status: Accepted", "--format=%H", "--", rel(path)).split()
             if accepted:
@@ -135,7 +152,9 @@ class Adrs(unittest.TestCase):
                                  "otherwise supersede it with an ADR that holds your new text." + SUPERSEDE)
 
             number = path.name[:4]
-            lines = re.findall(r"(?m)^Supersedes\b.*", text)
+            if status == "Accepted":
+                settled.add(number)
+            lines = [line for _, line in prose_lines(text) if re.match(r"Supersedes\b", line)]
             well_formed = [line for line in lines if re.fullmatch(r"Supersedes \d{4}(, \d{4})*", line)]
             supersedes.update((old, number) for line in well_formed for old in re.findall(r"\d{4}", line))
             if status.startswith("Superseded by "):
@@ -156,6 +175,15 @@ class Adrs(unittest.TestCase):
                          "If the new ADR lacks its \"Supersedes\" line, add it. But if that ADR is already committed "
                          "as Accepted, it is frozen: write a new ADR that supersedes both the old one "
                          "and the ADR now in force." + SUPERSEDE)
+        for _ in superseded:
+            settled.update(old for old, new in superseded if new in settled)
+        unsettled = [f"{old} -> {new}" for old, new in sorted(superseded) if old not in settled]
+        self.assertFalse(unsettled, "a superseded ADR leads to an accepted one, never back to itself:\n"
+                         + "\n".join(unsettled)
+                         + "\nIf the last ADR is Proposed, accept it, or set the ADR it replaces back to Accepted and "
+                           "remove that number from its \"Supersedes\" line. In a loop, set the ADR in force back to "
+                           "Accepted and remove its number from the \"Supersedes\" line that names it. "
+                           "Update docs/adr/README.md to match.")
 
 
 if __name__ == "__main__":

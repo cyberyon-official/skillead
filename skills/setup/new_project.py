@@ -63,12 +63,22 @@ def main(argv=None):
     values = {"PROJECT": a.name or target.name, "FORGE": a.forge, "MODE": a.mode,
               "DEFAULT_BRANCH": a.default_branch}
     skip = {path for forge, path in FORGE_CI.items() if forge != a.forge}
+    refused = sorted(skip & set(a.only or []))
+    if refused:
+        ap.error(f"--only {refused[0]}: the chosen forge is {a.forge}, which does not use this file. Nothing was written."
+                 " Drop it, or choose the other forge with --forge.")
+    texts = {}
+    for relative in paths:
+        try:
+            texts[relative] = (TEMPLATE / relative).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            sys.exit(f"{TEMPLATE / relative}: not a UTF-8 text, so it cannot be a template. Nothing was written."
+                     " Delete this file if it is a stray one, else reinstall the plugin; then run again.")
 
     written, identical, different = [], [], []
-    for relative in paths:
+    for relative, text in texts.items():
         if relative in skip:
             continue
-        text = (TEMPLATE / relative).read_text(encoding="utf-8")
         if a.type == "web" and relative == ".claude/loop-issues.json":
             frontend = json.loads(WEB_PROFILE.read_text(encoding="utf-8"))["frontend"]
             text = text.replace('"frontend": ""', f'"frontend": {json.dumps(frontend)}')

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Checks skills/setup/new_project.py and the template: python3 templates/test_template.py"""
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
@@ -41,6 +44,9 @@ class Template(unittest.TestCase):
             self.assertIn("loop-issues: automerge", (target / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertEqual((target / ".github").exists(), forge == "github")
             self.assertEqual((target / ".gitlab-ci.yml").exists(), forge == "gitlab")
+            ci, setting = {"github": (".github/workflows/ci.yml", "fetch-depth: 0"),
+                           "gitlab": (".gitlab-ci.yml", 'GIT_DEPTH: "0"')}[forge]
+            self.assertIn(setting, (target / ci).read_text(encoding="utf-8"), "the ADR guard needs the history")
             check = subprocess.run([sys.executable, str(target / "ci" / "check.py")], cwd=target,
                                    capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
@@ -134,6 +140,11 @@ class Template(unittest.TestCase):
         self.assertIn("docs/testing.md", typo.stderr)
         self.assertFalse(accepted.exists())
 
+        other = generate(target, "--forge", "gitlab", "--only", "docs/testing.md", "--only", ".github/workflows/ci.yml")
+        self.assertNotEqual(other.returncode, 0)
+        self.assertIn("--only .github/workflows/ci.yml: the chosen forge is gitlab", other.stderr)
+        self.assertFalse(accepted.exists())
+
         generate(target, "--forge", "gitlab", "--only", "docs/testing.md", "--only", "README.md")
         self.assertTrue(accepted.exists())
         self.assertFalse(refused.exists())
@@ -217,8 +228,88 @@ class Template(unittest.TestCase):
         self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
         self.assertIn(f"{first}: accepted, its body is frozen", check.stdout + check.stderr)
 
+    def test_adr_guard_says_when_it_cannot_compare(self):
+        def status(old, new):
+            for name in ("0001-record-architecture-decisions.md", "README.md"):
+                path = origin / "docs" / "adr" / name
+                path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+        def add_second(target):
+            adr = target / "docs" / "adr"
+            (adr / "0002-b.md").write_text("# 0002 — B\n\nStatus: Accepted\n\nSupersedes 0001\n" if target == origin
+                                           else "# 0002 — B\n\nStatus: Accepted\n", encoding="utf-8")
+            with open(adr / "README.md", "a", encoding="utf-8") as f:
+                f.write("| [0002](0002-b.md) | B | Accepted |\n")
+
+        def commit(number):
+            (origin / "note.txt").write_text(str(number), encoding="utf-8")
+            save(origin)
+
+        def clone(name, depth):
+            subprocess.run(["git", "clone", "-q", "--depth", str(depth), origin.as_uri(), str(self.tmp / name)],
+                           check=True, capture_output=True)
+            return self.tmp / name
+
+        def expect(target, *words):
+            check = guards(target)
+            output = check.stdout + check.stderr
+            self.assertEqual(check.returncode, 1 if words else 0, output)
+            for word in words:
+                self.assertIn(word, output)
+
+        generate(self.tmp / "no-git", "--no-git")
+        expect(self.tmp / "no-git")
+
+        origin = self.tmp / "origin"
+        generate(origin)
+        expect(origin)  # no commit yet
+        status("| Accepted", "| Proposed")
+        status("Status: Accepted", "Status: Proposed")
+        commit(1)
+        commit(2)
+        partial = "0001-record-architecture-decisions.md: this checkout has only part of the history"
+        expect(clone("proposed", 1), partial, "git fetch --unshallow")
+        status("| Proposed", "| Accepted")
+        status("Status: Proposed", "Status: Accepted")
+        commit(3)
+        expect(origin)  # no remote
+        holding = clone("holding", 2)
+        add_second(holding)
+        expect(holding)
+
+        commit(4)
+        expect(clone("accepted", 1), partial, "git fetch --unshallow")
+        status("| Accepted", "| Superseded by 0002")
+        status("Status: Accepted", "Status: Superseded by 0002")
+        add_second(origin)
+        commit(5)
+        superseded = clone("superseded", 1)
+        expect(superseded, partial)
+        subprocess.run(["git", "fetch", "-q", "--unshallow"], cwd=superseded, check=True, capture_output=True)
+        expect(superseded)
+
+        with mock.patch.dict(os.environ, {"PATH": ""}):
+            expect(origin, "git did not start", "no accepted ADR was compared", "Install git")
+
+        with open(origin / ".git" / "config", "a", encoding="utf-8") as f:
+            f.write("[\n")
+        expect(origin, "git could not answer", "bad config", "run the guards again")
+
+    def test_unreadable_template_file_stops_before_any_write(self):
+        plugin, target = self.tmp / "plugin", self.tmp / "target"
+        for folder in ("skills/setup", "templates/project"):
+            shutil.copytree(REPO / folder, plugin / folder, ignore=shutil.ignore_patterns("__pycache__"))
+        (plugin / "templates/project/zz.bin").write_bytes(b"\xff\x00")
+        result = subprocess.run([sys.executable, str(plugin / "skills/setup/new_project.py"), str(target)],
+                                capture_output=True, text=True, encoding="utf-8")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("zz.bin: not a UTF-8 text", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertFalse(target.exists())
+
     def test_old_adrs_have_a_way_back_to_green(self):
         dated, clean = "Since 2026-01-02, see #12.", "One reason."
+        example = "```\nSupersedes 0002\n\nSupersedes NNNN\n\nSupersedes 0001\n```"
         malformed = "Supersedes: 0002\n\nSupersedes the earlier habit."
 
         def write(target, number, status, body, title=" — X"):
@@ -273,6 +364,18 @@ class Template(unittest.TestCase):
              "Supersedes: 0002", "supersede it too",
              [("0002", "Superseded by 0004", clean), ("0003", "Superseded by 0004", malformed),
               ("0004", "Accepted", f"Supersedes 0002, 0003\n\n{clean}")]),
+            ("proposed successor", [("0002", "Superseded by 0003", clean),
+                                    ("0003", "Superseded by 0004", "Supersedes 0002"),
+                                    ("0004", "Proposed", "Supersedes 0003")], True, None,
+             "0002 -> 0003\n0003 -> 0004", "accept it", [("0004", "Accepted", "Supersedes 0003")]),
+            ("own successor", [("0002", "Superseded by 0002", "Supersedes 0002")], True, None,
+             "0002 -> 0002", "in force", [("0002", "Accepted", clean)]),
+            ("loop", [("0002", "Superseded by 0003", "Supersedes 0003"),
+                      ("0003", "Superseded by 0002", "Supersedes 0002")], True, None,
+             "0002 -> 0003\n0003 -> 0002", "in force", [("0002", "Superseded by 0003", clean),
+                                                       ("0003", "Accepted", "Supersedes 0002")]),
+            ("fenced link", [("0002", "Superseded by 0003", clean), ("0003", "Accepted", example)], False, None,
+             indexed, "('0002', '0003')", [("0003", "Accepted", f"Supersedes 0002\n\n{example}")]),
         ]:
             with self.subTest(start=label):
                 target = self.tmp / label.replace(" ", "-")
