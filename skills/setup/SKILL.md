@@ -1,15 +1,15 @@
 ---
-name: initialize
+name: setup
 description: >-
   Lay down the skillhead project structure (pointer CLAUDE.md, guides, ADRs,
   launch pack, hook profile, merge gate) in a new or existing repository, then
-  fill the merge gate for its stack. Use when the user asks to initialize,
-  bootstrap or set up a project for skillhead.
+  fill the merge gate for its stack, or upgrade a project already set up. Use
+  when the user asks to bootstrap, set up or upgrade a project for skillhead.
 argument-hint: "[dir] [--name NAME] [--forge github|gitlab] [--type web|app|headless] [--mode draft|automerge] [--default-branch BRANCH]"
 disable-model-invocation: true
 ---
 
-# /skillhead:initialize
+# /skillhead:setup
 
 `new_project.py`, next to this file, is the only thing that writes the template; this skill runs
 it with the right facts and fills in what a script cannot guess. The script never

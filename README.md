@@ -7,7 +7,7 @@
 Claude Code skills that take a need from a loose description to a merged
 change, with review, QA and a single MR to the default branch — and a
 project template that gives any repo the structure those skills read.
-GitHub Copilot CLI gets the initialize, issue, loop and qa workflows and
+GitHub Copilot CLI gets the setup, issue, loop and qa workflows and
 the four method skills.
 
 Every script is standard-library Python and runs on Linux, macOS and
@@ -73,8 +73,8 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 
 | Platform | Skills | Needs |
 |---|---|---|
-| Claude Code | `initialize`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `initialize`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `loop-issues`, a signed-in `gh` or `glab`. For `initialize`, for `loop-issues`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `loop-issues` on a web UI, the `chrome-devtools` MCP server. |
+| Claude Code | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
+| GitHub Copilot CLI | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `loop-issues`, a signed-in `gh` or `glab`. For `setup`, for `loop-issues`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `loop-issues` on a web UI, the `chrome-devtools` MCP server. |
 
 What differs on Copilot:
 
@@ -84,10 +84,10 @@ What differs on Copilot:
 | `loop-issues` works outside the project folder and runs many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
 | A role has no limit on its number of turns | The loop still flags a phase that passes its time budget. |
 | `qa` has no `/run` skill to fall back on when the project has no usable launch pack | It asks you how to launch the app. Give the target with the command, or fill in `.claude/skills/verify/SKILL.md`. |
-| `initialize`, `qa` and `loop-issues` do not start from `copilot -p "/skillhead:…"`: Copilot passes the command on as plain text | Type it in a session. |
+| `setup`, `qa` and `loop-issues` do not start from `copilot -p "/skillhead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
-| `initialize` reads its generator and the template files it compares outside the project folder, and Copilot asks before the dry run, before the write and before it reads those files | Allow them. If you deny the dry run or the write, the generator writes nothing. |
+| `setup` reads its generator and the template files it compares outside the project folder, and Copilot asks before the dry run, before the write and before it reads those files | Allow them. If you deny the dry run or the write, the generator writes nothing. |
 | `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
 | On Windows, the guards miss some PowerShell forms, for example: a command inside `try { … }`, a program started with `Start-Process`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`). They also take some commands that only name a test tool, such as `(Get-Content vitest.config.ts).Count`, for a test run | The missed commands can pass. For a strict limit, use the forge's permissions and branch protection. A builder whose read is refused reads with `cat` or `grep` through Git Bash; a command made of plain reads alone passes. |
 | A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |
@@ -117,10 +117,12 @@ What differs on Copilot:
 
 ## Start a project
 
-In a Claude Code or GitHub Copilot CLI session, from the project's directory:
+One command serves both a new installation and the upgrade of a project
+already set up. In a Claude Code or GitHub Copilot CLI session, from the
+project's directory:
 
 ```
-/skillhead:initialize
+/skillhead:setup
 ```
 
 It infers the name, forge and default branch from the repository, asks the
@@ -129,17 +131,21 @@ it will write, never overwrites a file, fills `ci/gates.json` and the
 toolchain guide for the detected stack, runs the merge gate, and leaves the
 commit to you.
 
-After a plugin update, run `/skillhead:initialize` again in each project: it
-shows how the project differs from the current template, proposes the absent
-files and an edit for each file that differs, and applies only what you
-accept. It proposes no change to the project's own files: gate list,
-glossary, product and design docs, README, hook profile, numbered ADRs.
+To upgrade a project, first update the plugin, with
+`claude plugin marketplace update skillhead` then
+`claude plugin update skillhead@skillhead` on Claude Code, or
+`copilot plugin update skillhead` on Copilot CLI. Then, in a new session,
+run `/skillhead:setup` again in each project: it shows how the project
+differs from the current template, proposes the absent files and an edit for
+each file that differs, and applies only what you accept. It proposes no
+change to the project's own files: gate list, glossary, product and design
+docs, README, hook profile, numbered ADRs.
 
 Without Claude Code or Copilot CLI, the generator alone does the first step:
 
 ```sh
-python3 skills/initialize/new_project.py ../my-project --name "My project" --forge github --type web --mode draft
-python3 skills/initialize/new_project.py ../existing-project --dry-run   # lists what it would write
+python3 skills/setup/new_project.py ../my-project --name "My project" --forge github --type web --mode draft
+python3 skills/setup/new_project.py ../existing-project --dry-run   # lists what it would write
 ```
 
 This lays down the structure the skills read — `CLAUDE.md` as a pointer

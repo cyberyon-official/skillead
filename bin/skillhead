@@ -5,7 +5,7 @@
 #   skillhead state tick <state.md>      skills/loop-issues/hooks/state.py
 #   skillhead guard_issue_create …       skills/issue/hooks/guard_issue_create.py
 #   skillhead copilot_guard …            .github/plugin/guard.py
-#   skillhead new_project <dir> …        skills/initialize/new_project.py
+#   skillhead new_project <dir> …        skills/setup/new_project.py
 set -u
 # Hooks get CLAUDE_PLUGIN_ROOT (a native path on Windows); the Bash tool finds
 # this file on PATH, as a POSIX path.
@@ -17,7 +17,7 @@ export CLAUDE_CODE_SESSION_ID="${CLAUDE_CODE_SESSION_ID:-${COPILOT_AGENT_SESSION
 case "$name" in
   guard_issue_create) script="$root/skills/issue/hooks/$name.py" ;;
   copilot_guard) script="$root/.github/plugin/guard.py" ;;
-  new_project) script="$root/skills/initialize/new_project.py" ;;
+  new_project) script="$root/skills/setup/new_project.py" ;;
   *) script="$root/skills/loop-issues/hooks/$name.py" ;;
 esac
 [ -f "$script" ] || { echo "skillhead: no script named $name" >&2; exit 1; }
