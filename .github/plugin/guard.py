@@ -5,6 +5,7 @@
 """
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -59,7 +60,7 @@ def registered(tool_name: str):
     for entry in hooks["hooks"]["PreToolUse"]:
         if re.fullmatch(entry["matcher"], tool_name):
             for hook in entry["hooks"]:
-                _launcher, name, *args = hook["args"]
+                _bash, _launcher, name, *args = shlex.split(hook["command"])
                 yield [str(SCRIPTS[name]), *args]
 
 
