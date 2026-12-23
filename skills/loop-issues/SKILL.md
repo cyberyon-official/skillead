@@ -49,9 +49,7 @@ the same name:
   `<plugin>/skills/qa/SKILL.md`, which it cannot load as a skill; the
   issue publisher gets `<plugin>/skills/issue/SKILL.md`.
 - **Step 0** — instead of `command -v skillead`, check that
-  `<plugin>/bin/skillead` exists. Give `state model` your model ID with
-  hyphens (`claude-opus-5-5`): Copilot writes it with a dot, the pin
-  does not, and the loop would stop.
+  `<plugin>/bin/skillead` exists.
 - **Spawns** — run each one in the background: its end wakes you, and
   `read_agent` gives its last line. `SendMessage` is `write_agent` with
   the `agent_id` the spawn returned, never the role's name. `ListAgents`
@@ -69,12 +67,12 @@ and `description` = its purpose, never a file:
 
 | Role | `subagent_type` | Model · effort | Spawned by | Budget (min) |
 |---|---|---|---|---|
-| builder (`contract`, `build <k>`, `ship`) | `skillead:loop-builder` | opus 5.5 · medium | you, once per phase | 40 |
-| contract reviewer | `skillead:loop-contract-reviewer` | opus 5.5 · medium | you, ONCE per issue | — |
-| shipper (`pack`, `deliver`, `publish`) | `skillead:loop-shipper` | sonnet 5.5 · medium | you, once per phase | 60 |
-| code reviewer | `skillead:loop-reviewer` | opus 5.5 · medium | you, once per round | 15 |
-| mechanic (tests of the closed list, codegen, brakes, the queue head's merge) | `skillead:loop-mechanic` | sonnet 5.5 · medium | you, after a `build <k>` that lists tasks, on a brake, at the queue head | 15 |
-| QA executor (Breakers only) | `skillead:loop-qa` | opus 5.5 · medium | you, on `QA-READY` | 15 × lots ÷ N |
+| builder (`contract`, `build <k>`, `ship`) | `skillead:loop-builder` | opus · medium | you, once per phase | 40 |
+| contract reviewer | `skillead:loop-contract-reviewer` | opus · medium | you, ONCE per issue | — |
+| shipper (`pack`, `deliver`, `publish`) | `skillead:loop-shipper` | sonnet · medium | you, once per phase | 60 |
+| code reviewer | `skillead:loop-reviewer` | opus · medium | you, once per round | 15 |
+| mechanic (tests of the closed list, codegen, brakes, the queue head's merge) | `skillead:loop-mechanic` | sonnet · medium | you, after a `build <k>` that lists tasks, on a brake, at the queue head | 15 |
+| QA executor (Breakers only) | `skillead:loop-qa` | opus · medium | you, on `QA-READY` | 15 × lots ÷ N |
 
 Budget = spawn → notification; `skillead state tick` reads this column.
 
@@ -115,7 +113,7 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
   of every agent, 06-08/10/2026). Then `skillead state model
   <state.md> <the exact model ID of your system prompt>`: exit 2 →
   it wrote `stopped: model — …` in `state.md`; stop before any
-  selection, one line `🐢 <its stderr>`; exit 1 (no pin) → the same
+  selection, one line `🐢 <its stderr>`; exit 1 (no tier pin) → the same
   line, stop. Then `skillead state
   fresh`: exit 2 → re-read the skill files its stderr names before
   selecting; exit 0 → read nothing again.

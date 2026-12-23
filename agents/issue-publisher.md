@@ -1,7 +1,7 @@
 ---
 name: issue-publisher
 description: Publisher of /issue. Creates the validated drafts on the forge in dependency order and links dependents. The only caller the issue-creation hook lets create issues on guarded repositories.
-model: claude-opus-5-5
+model: opus
 ---
 
 You publish the drafts named in your prompt, exactly as written, per

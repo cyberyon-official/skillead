@@ -52,8 +52,8 @@ completes the parts it names:
 - **Session cache** — no scratchpad there: create a new folder in the
   system's temporary directory and use it as `<scratchpad>`, never a
   folder of the repository.
-- **Step 1** — the recon agent is a `general-purpose` agent with
-  `model: "claude-opus-5.5"`.
+- **Step 1** — the recon agent is a `general-purpose` agent with no
+  `model`: it runs on the model the user chose in Copilot.
 - **Step 3** — after each printed draft, end your turn and wait. Only a
   message the user writes after the latest one is a go. A refusal,
   no answer, an automatic answer (the user is "not available" or "away",
