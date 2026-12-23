@@ -24,6 +24,8 @@ USAGE = "usage: state.py tick|model|fresh|count|merged …"
 # The agent is the subagent_type, plugin-scoped or not (`skillead:loop-builder`); STATE.md
 SLOT = re.compile(r"^slot [0-9]+: .* (?:[a-z0-9-]+:)?(loop-[a-z-]+) since (\S+) — (.+)$")
 TURTLE = "\U0001F422"
+FLOOR = (5, 2)  # the oldest Claude model version the loop runs on
+TIERS = ("sonnet", "opus", "fable")  # ranked, lowest first
 
 
 def budget(agent: str) -> int:
@@ -65,6 +67,14 @@ def tick(state):
 
 
 def model(state, serving):
+    """Stops a Claude session below FLOOR; on Claude Code, also one below the orchestrator's tier."""
+    version = re.search(r"(?<!\d)(\d{1,2})(?:[-.](\d{1,2}))?(?!\d)", serving)
+    if serving.startswith("claude-") and (not version or tuple(map(int, version.groups("0"))) < FLOOR):
+        floor = ".".join(map(str, FLOOR))
+        L.append_line(state, f"stopped: model — serving {serving}, floor {floor}")
+        raise L.Refuse(f"model — serving {serving}, floor {floor}")
+    if os.environ.get("COPILOT_AGENT_SESSION_ID"):
+        return  # on Copilot the user picks the model, any tier
     pinned = ""
     candidates = [L.PLUGIN_ROOT / "agents" / "loop-orchestrator.md",
                   L.claude_home() / "agents" / "loop-orchestrator.md"]
@@ -75,9 +85,9 @@ def model(state, serving):
             if len(fields) >= 2 and fields[0] == "model:":
                 pinned = fields[1]
                 break
-    if not pinned:
-        raise L.Fail("model: no pin in loop-orchestrator.md")
-    if serving == pinned:
+    if pinned not in TIERS:
+        raise L.Fail(f"model: loop-orchestrator.md pins {pinned or 'nothing'}; set its `model:` to opus or sonnet")
+    if set(TIERS[TIERS.index(pinned):]) & set(serving.split("-")):
         return
     L.append_line(state, f"stopped: model — serving {serving}, pinned {pinned}")
     raise L.Refuse(f"model — serving {serving}, pinned {pinned}")

@@ -582,16 +582,30 @@ class State(HookCase):
     def test_tick_unreadable_time_errors(self):
         self.expect("error", self.script, args=["tick", self.state("mode: pause-until tomorrow")])
 
-    def test_model_mismatch_stops(self):
-        agents = self.tmp / ".claude" / "agents"
-        agents.mkdir(parents=True)
-        L.write_text(agents / "loop-orchestrator.md", "---\nname: loop-orchestrator\nmodel: claude-opus-5-5\n---\n")
-        s = self.state("mode: run")
-        self.expect("deny", self.script, args=["model", s, "claude-sonnet-5-5"])
-        self.assertEqual(L.lines(s)[-1], "stopped: model — serving claude-sonnet-5-5, pinned claude-opus-5-5")
-        s = self.state("mode: run")
-        self.expect("pass", self.script, args=["model", s, "claude-opus-5-5"])
-        self.assertEqual(L.read_text(s), "mode: run\n")
+    def test_model_floor_on_both_platforms_tier_on_claude_code_only(self):
+        claude, copilot = {"COPILOT_AGENT_SESSION_ID": ""}, {"COPILOT_AGENT_SESSION_ID": "s1"}
+        major, minor = state.FLOOR
+        floor = f"stopped: model — serving {{}}, floor {major}.{minor}"
+        sonnet = f"claude-sonnet-{major}-{minor + 3}"
+        under = f"{major}-{minor - 1}" if minor else f"{major - 1}-9"
+        cases = [(claude, f"claude-opus-{major + 1}-0", "pass", None),
+                 (claude, f"claude-opus-{major}.{minor + 3}", "pass", None),
+                 (claude, f"claude-opus-{major}-{minor + 10}", "pass", None),
+                 (claude, f"claude-fable-{major}-{minor}", "pass", None),
+                 (claude, f"claude-fable-{under}", "deny", floor.format(f"claude-fable-{under}"))]
+        cases += [(claude, served, "deny", f"stopped: model — serving {served}, pinned opus")
+                  for served in (sonnet, "luna", "auto", "")]
+        cases += [(copilot, served, "pass", None)
+                  for served in (f"claude-sonnet-{major}.{minor + 3}", "luna", "gemini-2.5", f"gpt-{major}.{minor}", "auto")]
+        below = (f"claude-opus-{under}", "claude-opus-5-20270101", "claude-opus")
+        for env in (claude, copilot):
+            cases += [(env, served, "pass", None) for served in (f"claude-opus-{major}-{minor}", f"claude-opus-{major + 1}")]
+            cases += [(env, served, "deny", floor.format(served)) for served in below]
+        for env, served, want, line in cases:
+            with self.subTest(env=env, served=served):
+                s = self.state("mode: run")
+                self.expect(want, self.script, args=["model", s, served], env=env)
+                self.assertEqual(L.lines(s)[-1], line or "mode: run")
 
     def test_fresh_rereads_changed_only(self):
         import shutil

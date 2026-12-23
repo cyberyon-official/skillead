@@ -1,7 +1,7 @@
 ---
 name: loop-orchestrator
 description: Opus orchestrator for the loop-issues cycle — spawns the pinned agents, verifies reports against the forge, never reads the repo after Step 0, never implements.
-model: claude-opus-5-5
+model: opus
 effort: medium
 disallowedTools: AskUserQuestion
 ---

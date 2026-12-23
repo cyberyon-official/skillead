@@ -2,7 +2,7 @@
 name: issue-reviewer
 description: Opus reviewer for /issue — judges the drafted issue against the ask and the recon briefing per REVIEWER.md (how, unsourced, missing, reinvented, speculative, contest), rounds capped at 3. Fresh context, ponytail as its only skill, never reads the repository, never calls a forge.
 tools: Read, Write, Bash, Grep, Glob, Skill, execute
-model: claude-opus-5-5
+model: opus
 effort: medium
 ---
 

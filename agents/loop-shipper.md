@@ -2,7 +2,7 @@
 name: loop-shipper
 description: Sonnet shipper for the loop-issues cycle — runs the mechanical `pack`, `deliver`, `close` and `publish` phases (comply triage, squash, push, MR; at the closing, full gates, QA stack, captures, the MR to the default branch) per SHIPPER.md. Decides nothing about code.
 tools: Read, Write, Bash, Grep, Glob, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__resize_page, mcp__chrome-devtools__list_pages, mcp__chrome-devtools__new_page, mcp__chrome-devtools__close_page, execute, chrome-devtools/navigate_page, chrome-devtools/take_screenshot, chrome-devtools/resize_page, chrome-devtools/list_pages, chrome-devtools/new_page, chrome-devtools/close_page
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 maxTurns: 250
 disallowedTools: AskUserQuestion
