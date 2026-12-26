@@ -2,10 +2,12 @@
 """Reads and marks the loop's state.md; exit 2 = refused, reason on stderr.
 
 Exit 1 = usage or unreadable state, never a refusal.
-  state.py tick <state.md>            budget marks, then the loop mode
+  state.py tick <state.md>            phase times, budget marks, then the loop mode
   state.py model <state.md> <serving model id>
   state.py fresh                      skill files changed since the last read
-  state.py count <state.md>           progress counter
+  state.py count <state.md> [<report-dir>…]
+                                      phase times, progress counter, then
+                                      the agent times of each report dir
   state.py merged <findings.md> <n> <report-dir>
                                       registers the lot's unpaid findings;
                                       prints "audit due" from 10 merges
@@ -14,6 +16,7 @@ Exit 1 = usage or unreadable state, never a refusal.
 import os
 import re
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -21,9 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as L  # noqa: E402
 
 USAGE = "usage: state.py tick|model|fresh|count|merged …"
-# The agent is the subagent_type, plugin-scoped or not (`skillead:loop-builder`); STATE.md
-SLOT = re.compile(r"^slot [0-9]+: .* (?:[a-z0-9-]+:)?(loop-[a-z-]+) since (\S+) — (.+)$")
 TURTLE = "\U0001F422"
+# The agent is the subagent_type, plugin-scoped or not (`skillead:loop-builder`); STATE.md
+SLOT = re.compile(r"^(?:slot [0-9]+|queued): (?P<issue>#\S+) (?:!\S+ \S+ )?(?P<phase>.+?) "
+                  r"(?:[a-z0-9-]+:)?(?P<agent>loop-[a-z-]+) since (?P<since>\S+)(?: until (?P<until>\S+))?"
+                  rf" — (?P<report>.+?)(?: {TURTLE} .*)?$")
+RUN = re.compile(r"^- (?P<role>.+?), (?P<phase>.+): (?P<since>\S+) → (?P<until>.+)$")  # a line of times.md
 FLOOR = (5, 2)  # the oldest Claude model version the loop runs on
 TIERS = ("sonnet", "opus", "fable")  # ranked, lowest first
 
@@ -38,18 +44,63 @@ def budget(agent: str) -> int:
     return 0
 
 
+def record(state_lines):
+    """Copies the start and end of each phase in `state_lines` to its lot's times.md."""
+    for line in state_lines:
+        m = SLOT.match(line)
+        if not m or m["issue"].startswith("#closing") or not Path(m["report"]).is_dir():
+            continue
+        times = Path(m["report"]) / "times.md"
+        heading = f"# Agent times of issue {m['issue']}: start → end of each phase, UTC, pauses included"
+        entries = L.lines(times) if times.exists() else [heading]
+        role = m["agent"][len("loop-"):].replace("-", " ").capitalize()
+        run = f"- {role}, {m['phase']}: {m['since']} → "
+        at = next((i for i, entry in enumerate(entries) if entry.startswith(run)), len(entries))
+        entries[at:at + 1] = [run + (m["until"] or "not recorded")]
+        L.write_text(times, "".join(entry + "\n" for entry in entries))
+
+
+def show_times(report_dir):
+    """Prints a lot's agent time, total then per role, from its times.md."""
+    times = Path(report_dir) / "times.md"
+    runs = [m for m in map(RUN.match, L.lines(times)) if m] if times.is_file() else []
+    measured, incomplete = {}, set()  # role → durations; roles with a run that has none
+    for run in runs:
+        durations = measured.setdefault(run["role"], [])
+        try:
+            duration = L.parse_iso(run["until"]) - L.parse_iso(run["since"])
+        except L.Fail:
+            incomplete.add(run["role"])
+            continue
+        if duration < timedelta():
+            incomplete.add(run["role"])
+        else:
+            durations.append(duration)
+    starts_at_contract = bool(runs) and (runs[0]["role"], runs[0]["phase"]) == ("Builder", "contract")
+    every = [duration for durations in measured.values() for duration in durations]
+    total = str(sum(every, timedelta())) if every else "incomplete"
+    partial = "" if starts_at_contract and not incomplete else " (partial)"
+    print(f"{Path(report_dir).name}: agent time {total}{partial}, pauses included")
+    for role, durations in measured.items():
+        shown = [str(sum(durations, timedelta()))] if durations else []
+        print(f"- {role}: {', '.join(shown + ['incomplete'] * (role in incomplete))}")
+    if not starts_at_contract:
+        print("- Earlier phases: incomplete")
+
+
 def tick(state):
     now = L.now()
+    state_lines = L.lines(state)
+    record(state_lines)
     out, marks = [], []
-    for line in L.lines(state):
+    for line in state_lines:
         m = SLOT.match(line)
-        if m and TURTLE not in line:
-            agent, since, report = m.groups()
-            limit = budget(agent)
-            spent = int((now - L.parse_iso(since)).total_seconds() // 60)
+        if m and not m["until"] and TURTLE not in line:
+            limit = budget(m["agent"])
+            spent = int((now - L.parse_iso(m["since"])).total_seconds() // 60)
             if limit > 0 and spent > limit:
                 line = f"{line} {TURTLE} {spent}/{limit} min"
-                marks.append((report, line))
+                marks.append((m["report"], line))
         out.append(line)
     L.write_text(state, "".join(l + "\n" for l in out))
     # After the rewrite, so a failed tick never logs twice.
@@ -114,13 +165,16 @@ def fresh():
         raise L.Refuse("\n".join(changed))
 
 
-def count(state):
+def count(state, *report_dirs):
     text = L.read_text(state)
+    record(text.splitlines())
     m = re.search(r"^planned: ([0-9]+) \(\+([0-9]+)\)$", text, re.M)
     if not m:
         raise L.Fail(f"count: no 'planned: N (+k)' line in {state}")
     finished = sum(1 for l in text.splitlines() if l.startswith("done: "))
     print(f"Counter: {finished} / {m.group(1)} lots (+{m.group(2)} added)")
+    for report_dir in report_dirs:
+        show_times(report_dir)
 
 
 def registered(reg_lines, key):
@@ -163,8 +217,8 @@ def main(argv):
         model(*args)
     elif mode == "fresh" and not args:
         fresh()
-    elif mode == "count" and len(args) == 1:
-        count(args[0])
+    elif mode == "count" and args:
+        count(*args)
     elif mode == "merged" and len(args) == 3:
         merged(*args)
     else:
