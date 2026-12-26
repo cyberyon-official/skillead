@@ -53,6 +53,8 @@ class CopilotGuard(HookCase):
     def test_issue_creation_gets_the_same_decision_on_both_platforms(self):
         create = {"command": "gh issue create -R g/p -t x"}
         here = {"command": "gh issue create -t x"}
+        plombir = {"command": "skillead plombir create g/p d.md"}
+        plombir_script = {"command": "python C:/p/plombir.py create g/p d.md"}
         project = {"project_id": "g%2Fp"}
         publisher, scoper = "skillead:issue-publisher", "skillead:issue-scoper"
         # (expected, caller, Copilot's tool name, tool input, guarded_repos)
@@ -65,6 +67,10 @@ class CopilotGuard(HookCase):
             ("pass", None, "Bash", create, "o/q"),
             ("pass", None, "Bash", create, ""),
             ("pass", None, "Bash", {"command": "echo 'gh issue create -R g/p'"}, "g/p"),
+            ("deny", None, "Bash", plombir, "g/p"),
+            ("pass", publisher, "Bash", plombir, "g/p"),
+            ("deny", None, "Bash", plombir_script, "g/p"),
+            ("pass", publisher, "Bash", plombir_script, "g/p"),
             ("deny", None, "gitlab-create_issue", project, "g/p"),
             ("pass", publisher, "gitlab-create_issue", project, "g/p"),
             ("deny", None, "gitlab-create_issue", {"title": "x"}, "g/p"),

@@ -11,7 +11,8 @@ loop-issues/hooks/_shell.py):
   gh issue create | glab issue create|new
   gh api | glab api on an issues endpoint with a write method
     (-X/--method POST, or a field/input flag, which implies POST)
-  curl | wget | http | xh writing to a GitHub or GitLab issues endpoint
+  curl | wget | http | xh writing to a GitHub, GitLab or Plombir issues endpoint
+  skillead plombir create, or its script plombir.py run by a shell or Python
   an MCP create_issue call (project_id, owner+repo, repository, repo)
 Its target: -R/--repo, GH_REPO, the endpoint path, else the cwd's origin.
 What stays out of reach: SECURITY.md § Known limits.
@@ -29,7 +30,7 @@ import _shell  # noqa: E402  (the plugin's one shell parser)
 
 WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
 ISSUES_PATH = re.compile(r"(?:^|/)(?:repos/([^/\s?]+/[^/\s?]+)|projects/([^/\s?]+(?:/[^/\s?]+)*?))/issues/?(?:[?\s]|$)")
-URL_ISSUES = re.compile(r"https?://[^/\s]+/(?:api/v3/|api/v4/)?(repos/[^?\s]+|projects/[^?\s]+)")
+URL_ISSUES = re.compile(r"https?://[^/\s]+/(?:api/v[134]/)?(repos/[^?\s]+|projects/[^?\s]+)")
 
 
 def read_input() -> dict:
@@ -125,6 +126,10 @@ def forge_target(cmd, scope_env):
                     "=" in a or ":=" in a for a in args if not a.startswith("-")):
                 return True, target
         return False, None
+    if re.fullmatch(r"skillead|plombir\.py|py|python[0-9.]*", cmd.name) or cmd.name in _shell.SHELLS:
+        for k, word in enumerate(cmd.argv[:-1]):
+            if _shell.basename(word) in ("plombir", "plombir.py") and cmd.argv[k + 1] == "create":
+                return True, "".join(cmd.argv[k + 2:k + 3])
     return False, None
 
 

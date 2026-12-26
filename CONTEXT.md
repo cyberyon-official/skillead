@@ -84,6 +84,14 @@ The model family a role pins in its `model:` field: `opus` or `sonnet`, never a 
 **Floor**:
 The oldest Claude model version (`claude-…`) the loop runs on, on both platforms. It is `FLOOR` in the `state model` hook, the one place a version is written.
 
+### Forges
+
+**Forge**:
+What hosts a project and its issues: GitHub, GitLab or Plombir. A closed list.
+
+**Declared instance**:
+The Plombir instance whose address and access token the user declares once, outside any repository. A project whose remote is on its host is a Plombir project, whatever the host is called.
+
 ### Distribution
 
 **Packaging**:

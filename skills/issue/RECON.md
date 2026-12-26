@@ -6,21 +6,38 @@ the briefing, not breadth, is the deliverable. You were handed:
 
 ## Forge commands
 
-Host `github.com` → GitHub; `gitlab.com` or any host containing
-`gitlab` → GitLab (from `git remote get-url origin`; on a fork prefer
-`upstream` when it exists — issues belong on the canonical repo). Not
-a repo, no remote, or another host → report it, create nothing.
+Host of `git remote get-url origin` (on a fork prefer `upstream` when
+it exists — issues belong on the canonical repo):
 
-| Action | GitLab (MCP tools) | GitHub (`gh` CLI) |
-|---|---|---|
-| project id | full URL-encoded path (`group/sub/project`) | `owner/repo` |
-| search issues | `list_issues(project_id, state="all", scope="all", search=…)` | `gh issue list --state all --search "…"` |
-| list labels | `list_labels(project_id, include_ancestor_groups=true)` | `gh label list` |
-| create | `create_issue(project_id, title, labels, description)` | `gh issue create` |
-| link dependents | `create_issue_link(link_type="is_blocked_by")`, fall back to `relates_to` on 403 | body mention only |
+1. `github.com` → GitHub; `gitlab.com` → GitLab.
+2. Any other host → run `skillead plombir project` in the repository.
+   It succeeds → Plombir. Its message starts with `Plombir:` → report
+   that message, create nothing.
+3. Any other failure of that command → GitLab when the host contains
+   `gitlab`, else report its message, create nothing.
 
-On GitHub Copilot CLI only, when the session has no GitLab MCP server,
-run the GitLab actions above with the `glab` CLI.
+Not a repo or no remote → report it, create nothing.
+
+| Action | GitLab (MCP tools) | GitHub (`gh` CLI) | Plombir (`skillead plombir`) |
+|---|---|---|---|
+| project id | full URL-encoded path (`group/sub/project`) | `owner/repo` | first line of `project` |
+| search issues | `list_issues(project_id, state="all", scope="all", search=…)` | `gh issue list --state all --search "…"` | `issues <owner/name>` lists them all: read every title |
+| list labels | `list_labels(project_id, include_ancestor_groups=true)` | `gh label list` | the other lines of `project` |
+| create | `create_issue(project_id, title, labels, description)` | `gh issue create` | `create <owner/name> <draft.md> "<label>" …` |
+| link dependents | `create_issue_link(link_type="is_blocked_by")`, fall back to `relates_to` on 403 | body mention only | body mention only |
+
+On Plombir, an issue is reported as the command prints it: `#<n>` and
+its link, or `#<n> on <address>` when it has none. A failed command is
+reported with its message. Never open the declaration file it names,
+never ask for a token.
+
+On GitHub Copilot CLI only:
+
+- when the session has no GitLab MCP server, run the GitLab actions
+  above with the `glab` CLI;
+- `skillead plombir` is
+  `python3 <this file's folder>/../loop-issues/hooks/plombir.py`
+  (`python` or `py -3` on Windows).
 
 ## Forge phase
 
@@ -68,5 +85,6 @@ End with ONE line, nothing pasted:
 `RECON <duplicate-open|duplicate-closed|related|new>
 <briefing-ready|contradiction|skipped> <path>`.
 `contradiction` = the code contradicts `$ARGUMENTS` (bug not
-reproducible, feature already there, ADR forbids it): say so instead
+reproducible, feature already there, ADR forbids it), or the forge is
+not recognised or refuses, its message in the report: say so instead
 of writing around it. Never SendMessage.

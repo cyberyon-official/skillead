@@ -1,8 +1,8 @@
 ---
 name: issue
 description: >-
-  Create a need-only, minimal-scope issue on the current project's GitLab or
-  GitHub. Use when the user asks to create an issue from a description, a
+  Create a need-only, minimal-scope issue on the current project's GitLab,
+  GitHub or Plombir. Use when the user asks to create an issue from a description, a
   finding, or a doc.
 argument-hint: <free-text description of the issue>
 ---
@@ -78,7 +78,8 @@ the cache path, a report path, and `RECON.md` (path). It ends
 
 Rule on the verdicts yourself:
 
-- **duplicate-open** → stop, report the existing URL, ask whether to
+- **duplicate-open** → stop, report the existing URL (`#<n> on
+  <address>` when the issue has none), ask whether to
   extend it instead. Do not create.
 - **duplicate-closed** → proceed; the scoper prompt carries
   `> **Previously #N** — <one line: fixed or rejected, when>`; a fixed
@@ -86,7 +87,8 @@ Rule on the verdicts yourself:
 - **related** → the scoper prompt carries `> **Related to #N** — <one
   line how>`.
 - **contradiction** (feature already there, bug not reproducible, ask
-  conflicts with an ADR) → stop and surface it; never write around it.
+  conflicts with an ADR, forge not recognised or refusing) → stop and
+  surface it; never write around it.
 
 ### 2. Scope, draft, review — `skillead:issue-scoper` ‖ `skillead:issue-reviewer`, cap 3
 
@@ -138,11 +140,13 @@ Spawn ONE publisher (`subagent_type: "issue-publisher"`, never with
 `model`: the issue-creation hook lets only that type create on guarded
 repositories) with the draft paths, the cache
 path, and `RECON.md` (path — its § Forge commands). It creates in
-dependency order from the files, substitutes each `#{<slug>}` with the
-number the forge returned, links dependents (blocked-by), always adds
+dependency order from the files, substitutes each `#{<slug>}` in the
+draft file with the number the forge returned, links dependents (blocked-by), always adds
 the `ready-for-agent` label when the project has it, and ends
-`CREATED <url> [<url> …]` or `PUBLISH-FAILED <path>`. Print the URLs
-in dependency order. You never call the forge: the body leaves the
+`CREATED <url> [<url> …]` (`#<n> on <address>` for an issue without a
+link) or `PUBLISH-FAILED <path>`, a file that gives the reason and the
+issues already created. Print the URLs in dependency order, or that
+file. You never call the forge: the body leaves the
 reviewer once, as the file.
 
 ## Body template
