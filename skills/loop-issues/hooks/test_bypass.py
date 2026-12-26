@@ -178,7 +178,11 @@ class IssueGuardBypass(HookCase):
                   "curl -X POST https://api.github.com/repos/g/p/issues -d '{}'",
                   "curl -sS https://api.github.com/repos/g/p/issues --data @body.json",
                   "curl --request POST https://gitlab.com/api/v4/projects/g%2Fp/issues -F title=x",
-                  "x=$(gh issue create -R g/p -t x)", "echo y | xargs gh issue create -R g/p -t"]:
+                  "x=$(gh issue create -R g/p -t x)", "echo y | xargs gh issue create -R g/p -t",
+                  "skillead plombir create g/p d.md bug", "bash /opt/skillead/bin/skillead plombir create G/P d.md",
+                  "python3 -B /opt/hooks/plombir.py create g/p d.md", "py -3 plombir.py create g/p d.md",
+                  "/opt/hooks/plombir.py create g/p d.md", "bash -c 'skillead plombir create g/p d.md'",
+                  "curl -X POST https://git.example.com/api/v1/repos/g/p/issues -d '{}'"]:
             self.assertEqual(self.cmd(c), "deny", c)
         for c in ["gh issue create -t x", "gh api repos/{owner}/{repo}/issues -f title=x"]:
             self.assertEqual(self.cmd(c, cwd=self.repo), "deny", c)
@@ -195,10 +199,15 @@ class IssueGuardBypass(HookCase):
         for c in ["gh issue list -R g/p", "gh issue view 3 -R g/p", "gh api repos/g/p/issues",
                   "gh api repos/g/p/issues/12/comments -f body=x", "gh api -X GET repos/g/p/issues -f state=open",
                   "curl https://api.github.com/repos/g/p/issues", "echo 'gh issue create -R g/p'",
-                  "rg -n 'gh issue create' docs", "gh issue create -R o/q -t x", "gh pr create -R g/p"]:
+                  "rg -n 'gh issue create' docs", "gh issue create -R o/q -t x", "gh pr create -R g/p",
+                  "skillead plombir issues g/p", "skillead plombir project", "skillead plombir create o/q d.md",
+                  "curl https://git.example.com/api/v1/repos/g/p/issues", "echo skillead plombir create g/p d.md",
+                  "git commit -m 'skillead plombir create g/p d.md'"]:
             self.assertEqual(self.cmd(c), "pass", c)
         publisher = {"tool_input": {"command": "gh issue create -R g/p -t x"},
                      "agent_type": "skillead:issue-publisher"}
+        self.assertEqual(self.guard(publisher), "pass")
+        publisher["tool_input"]["command"] = "skillead plombir create g/p d.md"
         self.assertEqual(self.guard(publisher), "pass")
 
 

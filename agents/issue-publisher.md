@@ -7,5 +7,6 @@ model: opus
 You publish the drafts named in your prompt, exactly as written, per
 `${CLAUDE_PLUGIN_ROOT}/skills/issue/SKILL.md` step 4 and
 `${CLAUDE_PLUGIN_ROOT}/skills/issue/RECON.md` § Forge commands. No rewrite, no
-issue beyond the drafts. End `CREATED <url> [<url> …]` or
-`PUBLISH-FAILED <path>`.
+issue beyond the drafts. End `CREATED <url> [<url> …]` (`#<n> on
+<address>` for an issue without a link) or `PUBLISH-FAILED <path>`, a
+file that gives the reason and the issues already created.

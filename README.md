@@ -76,10 +76,33 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 
 | Platform | Skills | Needs |
 |---|---|---|
-| Claude Code | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `loop-issues`, a signed-in `gh` or `glab`. For `setup`, for `loop-issues`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `loop-issues` on a web UI, the `chrome-devtools` MCP server. |
+| Claude Code | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
+| GitHub Copilot CLI | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `loop-issues`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) and Python ≥ 3.10 instead. For `setup`, for `loop-issues`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `loop-issues` on a web UI, the `chrome-devtools` MCP server. |
 
-What differs on Copilot:
+### Plombir Git
+
+`/skillead:issue` also creates issues on a
+[Plombir Git](https://github.com/Nettechnologys/plombir-git) instance;
+`setup` and `loop-issues` do not support it yet. Declare your instance
+once, in this file of your home folder:
+
+- Linux and macOS: `~/.skillead/plombir.json`
+- Windows: `%USERPROFILE%\.skillead\plombir.json`
+
+```json
+{"address": "https://git.example.com", "token": "<access token>"}
+```
+
+Create the token on your instance, with the `repo` scope, on an account
+that can write to your projects. A project is on Plombir when its
+`upstream` remote, or else `origin`, is on the host of that address.
+
+The token is sent to that address only. Keep the file readable by you
+alone (`chmod 600 ~/.skillead/plombir.json` on Linux and macOS) and never
+put it in a repository. skillead reads one instance, and does not go
+through the proxy set in your environment.
+
+### What differs on Copilot
 
 | On Copilot | What you get instead |
 |---|---|
@@ -131,7 +154,7 @@ What differs on Copilot:
 
 | Skill | What it does |
 |---|---|
-| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub or GitLab. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
+| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
 | `/skillead:loop-issues` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
