@@ -81,10 +81,11 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 
 ### Plombir Git
 
-`/skillead:issue` also creates issues on a
-[Plombir Git](https://github.com/Nettechnologys/plombir-git) instance;
-`setup` and `loop-issues` do not support it yet. Declare your instance
-once, in this file of your home folder:
+`/skillead:setup` sets up a project hosted on GitHub, GitLab or a
+[Plombir Git](https://github.com/Nettechnologys/plombir-git) instance, and
+`/skillead:issue` creates issues on all three. `loop-issues` does not
+support Plombir yet. Declare your instance once, in this file of your home
+folder:
 
 - Linux and macOS: `~/.skillead/plombir.json`
 - Windows: `%USERPROFILE%\.skillead\plombir.json`
@@ -95,12 +96,27 @@ once, in this file of your home folder:
 
 Create the token on your instance, with the `repo` scope, on an account
 that can write to your projects. A project is on Plombir when its
-`upstream` remote, or else `origin`, is on the host of that address.
+`upstream` remote, or else `origin`, is on the host of that address. `setup`
+looks at `origin` first: on `github.com` or `gitlab.com`, it proposes that
+forge.
 
 The token is sent to that address only. Keep the file readable by you
 alone (`chmod 600 ~/.skillead/plombir.json` on Linux and macOS) and never
 put it in a repository. skillead reads one instance, and does not go
-through the proxy set in your environment.
+through the proxy set in your environment. `setup` needs no token: the
+address is enough for it to recognise a project.
+
+`setup` adds a pipeline, `.plombir-git-ci.yml`, that runs the merge gate on
+every push:
+
+- Jobs must run in Docker, which is off by default: `docker = true` under
+  `[ci]` in the instance's configuration, or an external runner that has
+  Docker.
+- The pipeline does not check that accepted ADRs are unchanged: a job
+  cannot read the Git history. Run `python3 ci/check.py` locally for that.
+- If the project already has a workflow that a push starts, in
+  `.forgejo/workflows`, `.gitea/workflows` or `.github/workflows`, Plombir
+  runs that workflow instead.
 
 ### What differs on Copilot
 
@@ -113,7 +129,7 @@ through the proxy set in your environment.
 | `setup`, `qa` and `loop-issues` do not start from `copilot -p "/skillead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
-| `setup` reads its generator and the template files it compares outside the project folder, and Copilot asks before the dry run, before the write and before it reads those files | Allow them. If you deny the dry run or the write, the generator writes nothing. |
+| `setup` runs its scripts and reads the template files it compares outside the project folder, and Copilot asks before it looks for a Plombir project, before the dry run, before the write and before it reads those files | Allow them. If you deny the search for a Plombir project, `setup` may ask you for the forge. If you deny the dry run or the write, the generator writes nothing. |
 | `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
 | On Windows, the guards miss some PowerShell forms, for example: a command inside `try { … }`, a program started with `Start-Process`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`). They also take some commands that only name a test tool, such as `(Get-Content vitest.config.ts).Count`, or `sed -n`, `cmp`, `file` and `python -m py_compile` in plain PowerShell, for a test run | The missed commands can pass. For a strict limit, use the forge's permissions and branch protection. A builder whose read is refused runs `cat`, `grep` or one of those four commands through Git Bash; a command made of plain reads alone passes. |
 | A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |

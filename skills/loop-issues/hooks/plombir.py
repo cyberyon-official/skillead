@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Issues of a project on the declared Plombir instance, for /issue.
+"""A project on the declared Plombir instance and its issues, for /issue and /setup.
 
   plombir.py project                                    <owner/name>, then its labels
   plombir.py issues <owner/name>                        every issue, open or closed

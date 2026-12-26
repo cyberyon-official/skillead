@@ -13,6 +13,8 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "ci"))
+from check import shell_argv  # noqa: E402
 
 
 def generate(target, *args):
@@ -428,6 +430,38 @@ class Template(unittest.TestCase):
         self.assertRegex(final, r"✗ second \(exit 3, \d+ s\): " + re.escape(red_command) + r"\n    42\n")
         self.assertIn("RED: second", final)
         self.assertEqual(check.returncode, 1, final)
+
+    def test_plombir_project_gets_a_pipeline_that_follows_the_merge_gate(self):
+        target, tools = self.tmp / "plombir", self.tmp / "bin"
+        result = generate(target, "--forge", "plombir", "--no-git")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Forge: plombir.", (target / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertFalse((target / ".github").exists())
+        self.assertFalse((target / ".gitlab-ci.yml").exists())
+
+        # In the job's container, .git points to a folder that is not mounted.
+        (target / ".git").write_text(f"gitdir: {(self.tmp / 'missing').as_posix()}\n", encoding="utf-8")
+        tools.mkdir()
+        python3 = tools / "python3"
+        python3.write_bytes(f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "$@"\n'.encode("utf-8"))
+        python3.chmod(0o755)
+        env = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}
+        pipeline = (target / ".plombir-git-ci.yml").read_text(encoding="utf-8")
+        script = "\n".join(["set -e", *re.findall(r"(?m)^    - (.+)$", pipeline)])
+
+        def run_pipeline():
+            job = subprocess.run(shell_argv(script), cwd=target, env=env, capture_output=True,
+                                 text=True, encoding="utf-8")
+            return job.returncode, job.stdout + job.stderr
+
+        code, output = run_pipeline()
+        self.assertEqual(code, 0, output)
+
+        (target / "ci" / "gates.json").write_text(
+            json.dumps({"steps": [{"name": "broken-step", "run": "exit 1"}]}), encoding="utf-8")
+        code, output = run_pipeline()
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("RED: broken-step", output)
 
     def test_repo_and_template_share_their_files(self):
         project = REPO / "templates" / "project"
