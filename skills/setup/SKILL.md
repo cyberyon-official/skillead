@@ -5,7 +5,7 @@ description: >-
   launch pack, hook profile, merge gate) in a new or existing repository, then
   fill the merge gate for its stack, or upgrade a project already set up. Use
   when the user asks to bootstrap, set up or upgrade a project for skillead.
-argument-hint: "[dir] [--name NAME] [--forge github|gitlab] [--type web|app|headless] [--mode draft|automerge] [--default-branch BRANCH]"
+argument-hint: "[dir] [--name NAME] [--forge github|gitlab|plombir] [--type web|app|headless] [--mode draft|automerge] [--default-branch BRANCH]"
 disable-model-invocation: true
 ---
 
@@ -33,9 +33,10 @@ completes the parts it names:
   available" or "away", "work autonomously") or an unattended run is neither:
   stop, write nothing. Declining files or edits, even all of them, is an
   answer: leave those as they are and go on with the workflow.
-- **`skillead new_project`** — not on the `PATH` there: run
-  `python3 <this skill's folder>/new_project.py` instead (`python` or
-  `py -3` on Windows), with the same arguments.
+- **`skillead new_project`, `skillead plombir`** — not on the `PATH` there:
+  run `python3 <this skill's folder>/new_project.py` and
+  `python3 <this skill's folder>/../loop-issues/hooks/plombir.py` instead
+  (`python` or `py -3` on Windows), with the same arguments.
 
 ## 1. Gather the facts
 
@@ -52,7 +53,7 @@ and show where it came from:
 | Fact | Source, in order |
 |---|---|
 | `--name` | `name` in `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod` module tail; else the directory name |
-| `--forge` | `git remote get-url origin`: `github` if it contains `github`, `gitlab` if it contains `gitlab`; else ask |
+| `--forge` | `git remote get-url origin`: `github` if its host is `github.com`, `gitlab` if it is `gitlab.com`; else `plombir` if `skillead plombir project`, run in the target, succeeds or fails with a message that starts with `Plombir:` (setup needs no token: do not pass that message on, never ask for a token, never open the declaration file it names); else `github` if the URL contains `github`, `gitlab` if it contains `gitlab`; else ask, with the three choices: GitHub, GitLab or Plombir |
 | `--default-branch` | `git symbolic-ref --short refs/remotes/origin/HEAD` minus `origin/`; else the current branch; else `main` |
 | `--type` | the invocation, as the flag or in words; else ask, never infer: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). The question says that a project of several kinds takes the first that applies: a web interface with an API is `web` |
 | `--mode` | `draft` — `automerge` only when the user asks for it |
@@ -104,6 +105,8 @@ Detect the stack from its manifests (`package.json` and its lockfile,
   stack's package manager, lockfile, cache repair command and banned commands.
 - **`.claude/loop-issues.json`**: add the stack's test runners to
   `test_patterns_extra` when the defaults miss them.
+- **`.plombir-git-ci.yml`**: set `image` to one that holds Python 3 and the
+  stack's tools.
 
 Run each gate command once before writing or proposing it. One that fails is
 reported to the user, not written.

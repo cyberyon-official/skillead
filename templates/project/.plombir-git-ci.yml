@@ -1,0 +1,9 @@
+check:
+  # The image holds Python 3 and every tool ci/gates.json calls.
+  image: python:3-slim
+  script:
+    # Git cannot read this workspace: the gate runs on a copy without .git.
+    - copy=$(mktemp -d)
+    - cp -R . "$copy"
+    - rm -rf "$copy/.git"
+    - python3 "$copy/ci/check.py"

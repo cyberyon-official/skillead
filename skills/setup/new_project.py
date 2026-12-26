@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lays down the agent-ready structure of templates/project/ in a directory.
 
-  python3 skills/setup/new_project.py <dir> [--name NAME] [--forge github|gitlab]
+  python3 skills/setup/new_project.py <dir> [--name NAME] [--forge github|gitlab|plombir]
                          [--type web|app|headless] [--mode draft|automerge]
                          [--default-branch main] [--only PATH]... [--no-git] [--dry-run]
 
@@ -25,7 +25,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "project"
 WEB_PROFILE = Path(__file__).resolve().parents[1] / "loop-issues" / "profiles" / "generic.json"
-FORGE_CI = {"github": ".github/workflows/ci.yml", "gitlab": ".gitlab-ci.yml"}
+FORGE_CI = {"github": ".github/workflows/ci.yml", "gitlab": ".gitlab-ci.yml", "plombir": ".plombir-git-ci.yml"}
 
 
 def render(text, values):
@@ -66,7 +66,7 @@ def main(argv=None):
     refused = sorted(skip & set(a.only or []))
     if refused:
         ap.error(f"--only {refused[0]}: the chosen forge is {a.forge}, which does not use this file. Nothing was written."
-                 " Drop it, or choose the other forge with --forge.")
+                 " Drop it, or choose another forge with --forge.")
     texts = {}
     for relative in paths:
         try:
