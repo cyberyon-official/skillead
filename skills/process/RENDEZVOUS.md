@@ -102,7 +102,8 @@ with this prompt:
 > that does not ask to continue (an interruption, a stop; a message
 > that set `mode:`, SKILL.md § Rules, is none) → CronDelete
 > this job, run `skillead loop_running
-> stop`, reply ⏹ + `💡 /reflect — mine this run`. Else run
+> stop`, reply ⏹ + the times so far of the lots in flight (SKILL.md
+> § Rules, last bullet) + `💡 /reflect — mine this run`. Else run
 > `skillead state tick <state.md>`:
 > `paused until …` → reply ⏸ alone; `drained` → the drained stop
 > (SKILL.md § The loop); `draining` → all below but step 1. Else ListAgents:

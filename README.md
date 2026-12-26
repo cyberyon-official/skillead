@@ -181,7 +181,7 @@ every push:
 | Skill | What it does |
 |---|---|
 | `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
-| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Never starts an issue with a label starting with `blocked`, even one you name. |
+| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Shows the agent time each issue took, per role, pauses included. Never starts an issue with a label starting with `blocked`, even one you name. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |

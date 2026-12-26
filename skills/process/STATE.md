@@ -14,16 +14,16 @@ no other line: brakes and history go to `brakes.md`, findings to
 |---|---|---|
 | `mode: run` \| `mode: drain` \| `mode: pause-until <time>` | Step 0 (new run: `run`); the user's words (SKILL.md § Rules); the closing request, or step 1's refusal of the last named issue (`drain`) | `skillead state tick` |
 | `slot <s>: free` | Step 0, a slot's lot leaving | you |
-| `slot <s>: #<n> <phase> <subagent_type> since <time> — <report dir>` | every spawn | `skillead state tick` (budget 🐢, appended ` 🐢 <spent>/<budget> min`) |
-| `slot <s>: #<n> <phase> <subagent_type> done — <report dir>` | the phase's notification (a finished phase never ages) | you |
+| `slot <s>: #<n> <phase> <subagent_type> since <time>[ until <time>] — <report dir>` | `since`: every spawn; `until`: the notification that carries the phase's result (§ Phase times) | `skillead state tick` (budget 🐢, appended ` 🐢 <spent>/<budget> min`; a finished phase never ages); `tick` and `count` (the lot's `times.md`) |
 | `planned: <N> (+<k>)` | Step 0 (`+0`), each issue the loop creates (`+1`) | `skillead state count` |
 | `queue: #<n> #<m> …` | Step 1 (the run's scope), each issue the loop creates | Step 1 |
-| `done: #<n> <summary line>[ rework]` | Step 6, per finished lot | `skillead state count` |
+| `done: #<n> <summary line>[ rework] — <report dir>` | Step 6, one line per lot: a lot that returns replaces its former line | `skillead state count`; the closing (the report dir) |
 | `skip: #<n> — <reason>` | Step 1 (`on hold by label "<name>" …`, `blocked by #N`, `outside template`, a draft failure) | Step 1 |
 | `held: contract #<n> — <disk reason>` | the disk check before a new lot | the next lot's notification (retried first) |
 | `stopped: <disk\|model\|drained> — <reason>` | the loop's stops | Step 0 of the next session (dropped there) |
 | `integration: <branch>` | Step 0 (none yet: `loop/<UTC date>`) | every phase (`<integration>`), the closing |
 | `queued: #<n> !<mr> <sha> — <report dir>` | step 4, a verified lot leaving its slot for the merge queue (FIFO) | the merge queue's head |
+| `queued: #<n> !<mr> <sha> merge <subagent_type> since <time>[ until <time>] — <report dir>` | the queue head's line, from its Mechanic's spawn | `skillead state tick` and `count`, as a slot's line |
 | `integrated: #<n> !<mr> <report-dir>` | Step 4, per lot merged into `<integration>` | Step 1 (`LOOP_INTEGRATED`), the closing |
 | `closing: asked` | « close the loop », or the end of the queue | the closing |
 | `facts: <path>` | Step 0 | every spawn (the Step 0 facts) |
@@ -33,16 +33,31 @@ A new run keeps `mode:`, `planned:`, `done:` of a run in flight and drops
 closing merges, which deletes them. A slot's 🐢 stays while its phase is
 unchanged.
 
+## Phase times
+
+`tick` and `count` copy each `since` and `until` to `times.md` in the lot's
+report dir; nobody else writes that file.
+
+- A line with a `since` leaves, or takes the next phase, only after a `tick`
+  or a `count` has read it, with its `until` when the phase ended.
+- An agent that never reported gets no `until`: its run stays incomplete.
+  A notification of its turn limit is an end, and writes the `until`.
+- A stopped phase launched again keeps its name, with a new `since`. A
+  contract rework is `contract-2`: `contract` is always the lot's first phase.
+- A message to the same agent (the simplification pass, the shipper's missing
+  items) keeps the line and its `since`, and removes its `until`; the next
+  notification writes the new one.
+
 ## Example
 
 ```
 mode: run
 slot 1: #42 build-2 skillead:loop-builder since 2026-11-08T07:30:00Z — /r/issue-42
-slot 2: #43 review-1 skillead:loop-reviewer done — /r/issue-43
+slot 2: #43 review-1 skillead:loop-reviewer since 2026-11-08T07:10:00Z until 2026-11-08T07:16:00Z — /r/issue-43
 slot 3: free
 planned: 5 (+1)
 queue: #42 #43 #44 #45 #46 #47
-done: #41 ✅ merged into loop/2026-11-08
+done: #41 ✅ merged into loop/2026-11-08 — /r/issue-41
 skip: #44 — blocked by #40
 integration: loop/2026-11-08
 integrated: #41 !12 /r/issue-41

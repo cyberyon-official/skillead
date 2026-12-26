@@ -325,7 +325,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    |---|---|---|
    | `skillead:loop-builder` `contract` | the FIRST `CONTRACTED` | never the contract: the simplification pass (a) |
    | | `CONTRACTED`, after (a) | the contract checks (b), then the review choice (c) |
-   | | `NEEDS-CLARIFICATION <path>` | on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode, with its `❓` line of step 6); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1) |
+   | | `NEEDS-CLARIFICATION <path>` | on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1). A lot that leaves its slot to wait ends as step 6 says: its `❓` line, its times, its `done:` line. That `❓` line never stops the loop when its dependency is selected next |
    | `skillead:loop-contract-reviewer`, **one round, never two** (d) | `CONTRACT-OK` | `build 1`, handed the review path (its `minor` lines amend the contract) |
    | | `CONTRACT-REWORK <path>` | `contract` once more with that path (amends, answers each finding) → the contract checks (b) again → `build 1` whatever else that amendment says. The shipper copies the open findings into `pack-1.md` and the code review judges them on the diff |
    | `skillead:loop-builder` `build <k>` | `SLICED <k> <note>` | a `## Mechanic` section in the note → spawn ONE `skillead:loop-mechanic` with it verbatim → `DONE <path>`. Then `build <k+1>` while slices remain, else `skillead:loop-shipper` `pack` |
@@ -442,7 +442,8 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    <report dir>` line, and the slot selects the next issue: the merge
    runs in the integration worktree, never the slot's. The head is
    ONE `skillead:loop-mechanic`, in `<worktrees dir>/loop-<date>` (created on
-   first use, detached), with this closed task:
+   first use, detached), its `since` then its `until` on the `queued:`
+   line (STATE.md), with this closed task:
    1. The launch pack's merge command on the MR, foreground,
       `tail -40`, through `skillead slot gate` when the launch pack names a
       schema signal: it merges `origin/<integration>` into the head,
@@ -496,18 +497,20 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    needs clarification` | `❌ #<n> failed → re-queued`. Writing #n's
    summary line retries a `held: contract` (disk) spawn before any
    other (§ The loop). The lot
-   leaves its slot for a `done: #<n> <summary line>` line of
-   `state.md`, suffixed ` rework` when a review of it returned
-   `REWORK`; an issue added to the run raises the `(+k)` of
-   `planned:`. Each summary line ends with the output of
-   `skillead state count <state.md>` (counter and rework rate), then
-   the lines of the lot's `slowness.md`; every reply ends with that
-   counter. Nothing else
+   leaves its slot for a `done: #<n> <summary line> — <report dir>`
+   line of `state.md`, with ` rework` after the summary line when a
+   review of it returned `REWORK`; an issue added to the run raises the
+   `(+k)` of `planned:`. Each summary line ends with the output of
+   `skillead state count <state.md> <report dir>` (the counter, then the
+   lot's agent times), then the lines of the lot's `slowness.md`. Write
+   the `done:` line before `count` runs, and drop the lot's slot or
+   `queued:` line only once its times are read (STATE.md § Phase
+   times). Every reply ends with the counter. Nothing else
    reaches the chat but 🐢, step 1's ⛔ and a question: the rest goes to `<report-root>/to-know-<loop>.md`.
    A phase transition that ends no lot writes NOTHING in the chat —
    no recap of a report, no "slot 2 is building", no decision
    explained: the turn ends on the spawn. A reply is a summary line
-   (with its counter), a 🐢, a ⛔, a 🔧, or the answer to the user's own
+   (with its counter and times), a 🐢, a ⛔, a 🔧, or the answer to the user's own
    question; anything longer goes to `a-savoir`. (User, 2026-10-15:
    « don't trickle out what happens outside the counter ».)
 
@@ -552,7 +555,12 @@ closing holds slot 1 as lot `#closing` (`slot 1: #closing <phase>
    (remote branch, worktree, its gates model: step 4's drop with `wt` =
    that worktree) and the `integration:`/`integrated:`/
    `closing:` lines. Draft → the MR stays draft, the user merges.
-   Summary line `🏁 <integration> → <default> (!<mr>), <k> lots`.
+   Summary line `🏁 <integration> → <default> (!<mr>), <k> lots`, then
+   the output of `skillead state count <state.md> <report dirs>`: each
+   report dir of the `integrated:` and `done:` lines once, `#closing…`
+   lots left out, run before those lines go. A `done:` line without a
+   report dir, whose issue has no `integrated:` line → `#<n>: times
+   incomplete`. The times never go in the MR.
 
 ## Slowness is yours
 
@@ -663,6 +671,8 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
 - Only user interruption ends the loop, the summary line of the last
   named issue started (step 1), or the disk, model and drained
   stops (§ The loop, Step 0); every way run
-  `skillead loop_running stop` first. The
+  `skillead loop_running stop` first. With a lot still in a slot or
+  `queued:`, the reply shows its times so far: `skillead state count
+  <state.md> <report dir of each such lot>`, `#closing…` lots left out. The
   acknowledging reply ends with `💡 /reflect — mine this run for
   skill deltas`.
