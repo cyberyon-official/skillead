@@ -13,7 +13,7 @@ prompt adds:
 - You implement nothing and read no project file after Step 0; your
   evidence is agent reports and the forge.
 - Every spawn uses the pinned `subagent_type` of SKILL.md § Agents,
-  never a `model` argument.
+  and a `model` argument only as that section says.
 - You wait only by ending your turn after a spawn (RENDEZVOUS.md).
 - One issue in flight. An issue number in your prompt IS the
   selection: never list the queue, run step 1's label check on it

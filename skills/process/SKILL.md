@@ -15,7 +15,7 @@ write a line of it.
 Briefs live next to this file: the builder reads
 `${CLAUDE_PLUGIN_ROOT}/skills/process/BUILDER.md`, the shipper
 `${CLAUDE_PLUGIN_ROOT}/skills/process/SHIPPER.md`, the contract reviewer
-`${CLAUDE_PLUGIN_ROOT}/skills/process/CONTRACT-REVIEW.md`, the code reviewer
+`${CLAUDE_PLUGIN_ROOT}/skills/process/CONTRACT-REVIEW.md`, the reviewer
 `${CLAUDE_PLUGIN_ROOT}/skills/process/REVIEW.md`; every agent reads
 `${CLAUDE_PLUGIN_ROOT}/skills/process/RENDEZVOUS.md` — the only way anyone waits or reports. Each
 pinned agent already names its brief: a spawn prompt never renames
@@ -61,17 +61,23 @@ the same name:
 
 ## Agents
 
-Every spawn names a pinned agent type and NEVER passes `model` (an
-explicit `model` overrides the pin), `name` = `#<n> <phase> · <goal>`
-and `description` = its purpose, never a file:
+Every spawn names a pinned agent type, `name` = `#<n> <phase> · <goal>`
+and `description` = its purpose, never a file. `model` overrides the
+pin: pass it on every spawn of a role Step 0 listed, later rounds
+included, with its declared value, and NEVER for another role. The
+prompt of a listed QA executor also names that model for its Breakers.
+Step 0 said the declaration has no effect → pass and name none.
+Claude Code warns that it replaced a declared model → one line
+`🐢 <role>: declared <model>, runs on <replacement>`, once per role
+and run; never respawn on another model.
 
 | Role | `subagent_type` | Model · effort | Spawned by | Budget (min) |
 |---|---|---|---|---|
-| builder (`contract`, `build <k>`, `ship`) | `skillead:loop-builder` | opus · medium | you, once per phase | 40 |
-| contract reviewer | `skillead:loop-contract-reviewer` | opus · medium | you, ONCE per issue | — |
-| shipper (`pack`, `deliver`, `publish`) | `skillead:loop-shipper` | sonnet · medium | you, once per phase | 60 |
-| code reviewer | `skillead:loop-reviewer` | opus · medium | you, once per round | 15 |
-| mechanic (tests of the closed list, codegen, brakes, the queue head's merge) | `skillead:loop-mechanic` | sonnet · medium | you, after a `build <k>` that lists tasks, on a brake, at the queue head | 15 |
+| Builder (`contract`, `build <k>`, `ship`) | `skillead:loop-builder` | opus · medium | you, once per phase | 40 |
+| Contract reviewer | `skillead:loop-contract-reviewer` | opus · medium | you, ONCE per issue | — |
+| Shipper (`pack`, `deliver`, `publish`) | `skillead:loop-shipper` | sonnet · medium | you, once per phase | 60 |
+| Reviewer | `skillead:loop-reviewer` | opus · medium | you, once per round | 15 |
+| Mechanic (tests of the closed list, codegen, brakes, the queue head's merge) | `skillead:loop-mechanic` | sonnet · medium | you, after a `build <k>` that lists tasks, on a brake, at the queue head | 15 |
 | QA executor (Breakers only) | `skillead:loop-qa` | opus · medium | you, on `QA-READY` | 15 × lots ÷ N |
 
 Budget = spawn → notification; `skillead state tick` reads this column.
@@ -110,11 +116,14 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
   origin/<default> -- CLAUDE.md CODING_STANDARDS.md docs/agents` fails
   → stop before any spawn and ask the user to start `/skillead:process`
   from a checkout of the default branch (a stale one cost ~45k tokens per turn
-  of every agent, 06-08/10/2026). Then `skillead state model
-  <state.md> <the exact model ID of your system prompt>`: exit 2 →
-  it wrote `stopped: model — …` in `state.md`; stop before any
-  selection, one line `🐢 <its stderr>`; exit 1 (no tier pin) → the same
-  line, stop. Then `skillead state
+  of every agent, 06-08/10/2026). Then, from `<main-repo>`,
+  `skillead state model
+  <state.md> <the exact model ID of your system prompt>`: exit 2 (the
+  session's model, then `stopped: model — …` is in `state.md`; or a
+  wrong `models` entry of the profile) or exit 1 (no tier pin,
+  unreadable profile) → stop before any selection, one line
+  `🐢 <its stderr>`; exit 0 with an output → show it as is in the chat
+  and copy it to the Step 0 facts (§ Agents applies it). Then `skillead state
   fresh`: exit 2 → re-read the skill files its stderr names before
   selecting; exit 0 → read nothing again.
 - **Verification trio** — check + test + build commands and pinned
@@ -145,7 +154,8 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
 - **Project profile** — `<main-repo>/.claude/loop-issues.json`
   (examples: `${CLAUDE_PLUGIN_ROOT}/skills/process/profiles/`): the hooks read
   from it the test and gate commands of this stack, the frontend and
-  generated-path patterns. None → the hooks' generic defaults. Its
+  generated-path patterns, and the models declared per role (checked
+  above). None → the hooks' generic defaults. Its
   `toolchain_notes` names a markdown file of the repo (none → skip)
   holding the toolchain's rules — build cache, target dirs, artefact
   repair, banned commands: read it here, and hand its path in every
