@@ -17,7 +17,7 @@ Windows.
 
 skillead is built on [Romain Baumier](https://github.com/rbaumier)'s
 [`rbaumier/skills`](https://github.com/rbaumier/skills). The `/issue` and
-`/loop-issues` workflows — the contract reviewed before any code, the
+`/skillead:process` workflows — the contract reviewed before any code, the
 review loop, the integration branch, the QA gate — are his design, as is
 the "one rule, one place" project structure the template follows.
 skillead keeps those two workflows and the skills they load, and makes
@@ -76,14 +76,14 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 
 | Platform | Skills | Needs |
 |---|---|---|
-| Claude Code | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `setup`, `issue`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `loop-issues`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) and Python ≥ 3.10 instead. For `setup`, for `loop-issues`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `loop-issues` on a web UI, the `chrome-devtools` MCP server. |
+| Claude Code | `setup`, `issue`, `process`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
+| GitHub Copilot CLI | `setup`, `issue`, `process`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `process`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) and Python ≥ 3.10 instead. For `setup`, for `process`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `process` on a web UI, the `chrome-devtools` MCP server. |
 
 ### Plombir Git
 
 `/skillead:setup` sets up a project hosted on GitHub, GitLab or a
 [Plombir Git](https://github.com/Nettechnologys/plombir-git) instance, and
-`/skillead:issue` creates issues on all three. `loop-issues` does not
+`/skillead:issue` creates issues on all three. `process` does not
 support Plombir yet. Declare your instance once, in this file of your home
 folder:
 
@@ -122,18 +122,18 @@ every push:
 
 | On Copilot | What you get instead |
 |---|---|
-| `loop-issues` has no watchdog: nothing restarts a loop that went quiet, or one whose pause has ended | Type `continue`. Before you leave it alone, type `/every 20m continue the loop`. |
-| `loop-issues` works outside the project folder and runs many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
+| `process` has no watchdog: nothing restarts a loop that went quiet, or one whose pause has ended | Type `continue`. Before you leave it alone, type `/every 20m continue the loop`. |
+| `process` works outside the project folder and runs many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
 | A role has no limit on its number of turns | The loop still flags a phase that passes its time budget. |
 | `qa` has no `/run` skill to fall back on when the project has no usable launch pack | It asks you how to launch the app. Give the target with the command, or fill in `.claude/skills/verify/SKILL.md`. |
-| `setup`, `qa` and `loop-issues` do not start from `copilot -p "/skillead:…"`: Copilot passes the command on as plain text | Type it in a session. |
+| `setup`, `qa` and `process` do not start from `copilot -p "/skillead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
 | `setup` runs its scripts and reads the template files it compares outside the project folder, and Copilot asks before it looks for a Plombir project, before the dry run, before the write and before it reads those files | Allow them. If you deny the search for a Plombir project, `setup` may ask you for the forge. If you deny the dry run or the write, the generator writes nothing. |
 | `guarded_repos` is not a plugin setting | Set the `CLAUDE_PLUGIN_OPTION_GUARDED_REPOS` environment variable, a space-separated `owner/repo` list, before you start Copilot. Until you do, no repository is guarded. |
 | On Windows, the guards miss some PowerShell forms, for example: a command inside `try { … }`, a program started with `Start-Process`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`). They also take some commands that only name a test tool, such as `(Get-Content vitest.config.ts).Count`, or `sed -n`, `cmp`, `file` and `python -m py_compile` in plain PowerShell, for a test run | The missed commands can pass. For a strict limit, use the forge's permissions and branch protection. A builder whose read is refused runs `cat`, `grep` or one of those four commands through Git Bash; a command made of plain reads alone passes. |
 | A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |
-| skillead does not enforce the tier each role names (Opus; Sonnet for the loop's shipper and mechanic): every role, the loop and the issue recon may run on the model you chose in Copilot, of any family | Pick a model with `/model` before you start. `loop-issues` stops at once only for a Claude model (`claude-…`) below the floor (`FLOOR` in `skills/loop-issues/hooks/state.py`) or without a version, as on Claude Code. Another family is never stopped for its version. |
+| skillead does not enforce the tier each role names (Opus; Sonnet for the loop's shipper and mechanic): every role, the loop and the issue recon may run on the model you chose in Copilot, of any family | Pick a model with `/model` before you start. `process` stops at once only for a Claude model (`claude-…`) below the floor (`FLOOR` in `skills/process/hooks/state.py`) or without a version, as on Claude Code. Another family is never stopped for its version. |
 | A role's effort level is ignored | It follows the session's. |
 | A project or personal skill of the same name hides skillead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
 
@@ -166,12 +166,22 @@ every push:
 - **Your own permission rules**: replace the `skillhead` command and the
   `skillhead:` prefix with `skillead` and `skillead:`.
 
+## `/skillead:loop-issues` is now `/skillead:process`
+
+- The old name still works: it shows a warning, then starts the same loop
+  on the same issues. If it cannot, it starts nothing and shows the command
+  to type.
+- **Scheduled prompts**: use `/skillead:process` in them.
+- **Your own permission rules**: replace `skillead:loop-issues` with
+  `skillead:process`. Allow both while you still use the old name, or an
+  unattended run may stop on a permission prompt.
+
 ## What's inside
 
 | Skill | What it does |
 |---|---|
 | `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
-| `/skillead:loop-issues` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Never starts an issue with a label starting with `blocked`, even one you name. |
+| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Never starts an issue with a label starting with `blocked`, even one you name. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |
@@ -180,7 +190,7 @@ every push:
 |---|---|
 | `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
 | `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run Claude Code's hooks there |
-| `skills/<name>/` | The skills; `skills/loop-issues/hooks/` holds the hook scripts |
+| `skills/<name>/` | The skills; `skills/process/hooks/` holds the hook scripts |
 | `agents/` | The ten pinned agents, invoked as `skillead:<name>` |
 | `bin/skillead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillead state tick <state.md>`) |
 
@@ -245,8 +255,8 @@ phpunit, mix and swift.
 | `toolchain_notes` | orchestrator, every agent | A markdown file of the repo with the toolchain's rules (build cache, artefact repair, banned commands). |
 
 A `<key>_extra` key appends to the default list instead of replacing it.
-Examples: `skills/loop-issues/profiles/generic.json` and
-`skills/loop-issues/profiles/rust-pnpm-monorepo.{json,md}`.
+Examples: `skills/process/profiles/generic.json` and
+`skills/process/profiles/rust-pnpm-monorepo.{json,md}`.
 
 ## Contributing
 

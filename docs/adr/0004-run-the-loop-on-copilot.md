@@ -23,7 +23,7 @@ registered in Claude Code's hooks file, which Copilot cannot run.
   Claude Code's hooks file. Copilot's own hooks file only says which tools
   reach the adapter.
 - On Windows, the loop's shell text runs in Git Bash through one written
-  form, the Git Bash form of `skills/loop-issues/RENDEZVOUS.md`. The
+  form, the Git Bash form of `skills/process/RENDEZVOUS.md`. The
   adapter knows it: it reads the commands inside and adds the slot's
   environment there.
 

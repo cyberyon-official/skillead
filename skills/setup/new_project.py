@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "project"
-WEB_PROFILE = Path(__file__).resolve().parents[1] / "loop-issues" / "profiles" / "generic.json"
+WEB_PROFILE = Path(__file__).resolve().parents[1] / "process" / "profiles" / "generic.json"
 FORGE_CI = {"github": ".github/workflows/ci.yml", "gitlab": ".gitlab-ci.yml", "plombir": ".plombir-git-ci.yml"}
 
 

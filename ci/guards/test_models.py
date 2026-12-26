@@ -7,7 +7,7 @@ from _repo import assert_listed_exactly, counted_sites, files, rel
 VERSION = re.compile(r"(?i)\b(opus|sonnet|fable)[ -]?\d")
 
 # comply's provenance tag, a label that blocks no model
-ALLOWED = ["skills/loop-issues/SHIPPER.md × 1"]
+ALLOWED = ["skills/process/SHIPPER.md × 1"]
 
 
 class Models(unittest.TestCase):

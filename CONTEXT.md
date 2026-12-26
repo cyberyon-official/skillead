@@ -1,12 +1,12 @@
 # skillead — shared vocabulary
 
-The words the `issue` and `loop-issues` skills, their agents and their
+The words the `issue` and `process` skills, their agents and their
 hooks use for roles, artefacts and gates. A skill, a spawn prompt or a
 report names a role or a gate with these words.
 
 ## Language
 
-### Roles (loop-issues)
+### Roles (process)
 
 **Orchestrator**:
 The session that runs the loop: selects, locks, spawns, relays one-liners, checks gates, merges. After Step 0 it never reads the source code.

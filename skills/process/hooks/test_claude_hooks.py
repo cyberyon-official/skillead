@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code's hooks, started as registered: python3 skills/loop-issues/hooks/test_claude_hooks.py"""
+"""Claude Code's hooks, started as registered: python3 skills/process/hooks/test_claude_hooks.py"""
 import json
 import os
 import shutil

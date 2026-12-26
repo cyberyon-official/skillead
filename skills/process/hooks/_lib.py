@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True  # a __pycache__ in the skill would trip `state f
 
 HOOKS_DIR = Path(__file__).resolve().parent
 SKILL_DIR = HOOKS_DIR.parent
-PLUGIN_ROOT = SKILL_DIR.parent.parent  # skills/loop-issues/hooks → plugin root
+PLUGIN_ROOT = SKILL_DIR.parent.parent  # skills/process/hooks → plugin root
 PROFILE_NAME = "loop-issues.json"  # read from <repo>/.claude/
 
 

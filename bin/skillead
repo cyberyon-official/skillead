@@ -2,7 +2,7 @@
 # skillead <script> [args…] — runs one of the plugin's Python scripts with a
 # real Python ≥ 3.10, on Linux, macOS and Windows (Git Bash). The Microsoft
 # Store `python3` stub fails the probe and is skipped.
-#   skillead state tick <state.md>      skills/loop-issues/hooks/state.py
+#   skillead state tick <state.md>      skills/process/hooks/state.py
 #   skillead guard_issue_create …       skills/issue/hooks/guard_issue_create.py
 #   skillead copilot_guard …            .github/plugin/guard.py
 #   skillead new_project <dir> …        skills/setup/new_project.py
@@ -18,7 +18,7 @@ case "$name" in
   guard_issue_create) script="$root/skills/issue/hooks/$name.py" ;;
   copilot_guard) script="$root/.github/plugin/guard.py" ;;
   new_project) script="$root/skills/setup/new_project.py" ;;
-  *) script="$root/skills/loop-issues/hooks/$name.py" ;;
+  *) script="$root/skills/process/hooks/$name.py" ;;
 esac
 [ -f "$script" ] || { echo "skillead: no script named $name" >&2; exit 1; }
 for py in python3 python "py -3"; do

@@ -61,7 +61,7 @@ def check_issue(forge, project, n, sections, fetch=issue_json):
     issue = fetch(forge, project, n)
     for label in issue["labels"]:
         if label.lower().startswith("blocked"):
-            raise L.Refuse(f'on hold by label "{label}" — remove the label, then run the loop again')
+            raise L.Refuse(f'on hold by label "{label}" — remove the label, then run /skillead:process again')
     if not sections:
         return
     body = issue["body"]

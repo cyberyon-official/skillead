@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the loop's hooks: python3 loop-issues/hooks/test_hooks.py
+"""Checks the loop's hooks: python3 skills/process/hooks/test_hooks.py
 
 Stdlib unittest, Linux/macOS/Windows. Needs git on PATH; the QA-stack and
 gate cases also need a POSIX shell (bash, Git Bash on Windows).

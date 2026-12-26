@@ -3,7 +3,7 @@
   "steps": [
     {
       "name": "hooks",
-      "run": "{python} -B -m unittest discover -s skills/loop-issues/hooks -p \"test_*.py\""
+      "run": "{python} -B -m unittest discover -s skills/process/hooks -p \"test_*.py\""
     },
     {
       "name": "template",
