@@ -225,15 +225,15 @@ class CheckIssue(HookCase):
         super().setUp()
         self.forge = {}
 
-    def issue(self, n, opened, *lines):
+    def issue(self, n, opened, *lines, labels=()):
         body = "\n".join([*lines, "**Category:** bug", "**Summary:** x", "**Current behavior:**", "x",
                           "**Desired behavior:**", "x", "**Acceptance criteria:**", "- [ ] x"])
-        self.forge[str(n)] = {"body": body, "open": opened}
+        self.forge[str(n)] = {"body": body, "open": opened, "labels": list(labels)}
 
     def fetch(self, forge, project, n):
         if n not in self.forge:
             raise L.Fail(f"404 #{n}")
-        return self.forge[n]
+        return {"labels": [], **self.forge[n]}
 
     def check(self, n, sections=SECTIONS, forge="gh"):
         return self.call(check.check_issue, forge, "g/p", str(n), sections, self.fetch)
@@ -277,6 +277,50 @@ class CheckIssue(HookCase):
                            "open": True}
         fr = ["Catégorie", "Résumé", "Comportement actuel", "Comportement attendu", "Critères d'acceptation"]
         self.assertEqual(self.check(3, fr), "pass")
+
+    def test_only_labels_starting_with_blocked_refuse(self):
+        for sections in (SECTIONS, []):
+            for label in ("blocked", "blocked-external", "Blocked: vendor"):
+                self.issue(1, True, labels=["bug", label])
+                self.forge["2"] = {"body": "free text", "open": True, "labels": [label]}
+                for n in (1, 2):
+                    self.assertEqual(self.check(n, sections), "deny", (label, n, sections))
+                    self.assertIn(f'"{label}"', self.reason)
+                    self.assertIn("remove the label", self.reason)
+            for labels in (["unblocked"], ["not-blocked"], []):
+                self.issue(3, True, labels=labels)
+                self.assertEqual(self.check(3, sections), "pass", (labels, sections))
+
+    def test_without_sections_the_body_stops_nothing(self):
+        self.issue(1, True, "Blocked by #7")
+        self.issue(7, True)
+        self.issue(2, True, "Blocked by #98")
+        self.forge["3"] = {"body": "free text", "open": True}
+        for n in (1, 2, 3):
+            self.assertEqual(self.check(n, []), "pass", n)
+        self.assertEqual(self.check(99, []), "error")
+
+    def test_labels_are_read_from_each_forge_answer(self):
+        answers = {"gh": {"body": "x", "state": "OPEN", "labels": [{"name": "Blocked: vendor", "color": "ededed"}]},
+                   "glab": {"description": "x", "state": "opened", "labels": ["Blocked: vendor"]}}
+
+        def forge_cli(answer, code=0):
+            def run(argv, **_):
+                shown = answer
+                if "--json" in argv:  # gh returns only the fields asked for
+                    asked = argv[argv.index("--json") + 1].split(",")
+                    shown = {k: v for k, v in answer.items() if k in asked}
+                return subprocess.CompletedProcess(argv, code, json.dumps(shown), "HTTP 502")
+            return mock.patch.object(subprocess, "run", run)
+
+        for forge, answer in answers.items():
+            unlabelled = {k: v for k, v in answer.items() if k != "labels"}
+            for cli, want, reason in ((forge_cli(answer), "deny", '"Blocked: vendor"'),
+                                      (forge_cli(unlabelled), "error", "unreadable answer"),
+                                      (forge_cli(answer, code=1), "error", "HTTP 502")):
+                with cli:
+                    self.assertEqual(self.call(check.check_issue, forge, "g/p", "1", []), want, (forge, reason))
+                self.assertIn(reason, self.reason)
 
 
 class CheckContract(HookCase):

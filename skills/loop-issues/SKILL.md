@@ -133,9 +133,9 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
   MR merged once green); else **draft**: never write queue labels,
   never merge, every MR opens as a draft.
 - **Integration branch** — `<integration>` = the `integration:` line
-  of `state.md`; none → `loop/<UTC date>`, created from
-  `origin/<default>` (`git push origin
-  origin/<default>:refs/heads/loop/<date>`) and written there. Every
+  of `state.md`; none → `loop/<UTC date>`, written there. Named here,
+  pushed only before a `contract` spawn (§ The loop): a run that
+  starts no issue creates no branch. Every
   lot builds on it and its MR targets it (`<base>` below means
   `<integration>`, or the stacked MR's branch); nothing reaches
   `<default>` but the closing MR. It lives in its own worktree
@@ -247,16 +247,43 @@ any other, at the notification of the next lot that finishes (step
 <stderr>` in `state.md`, `skillead loop_running stop`, CronDelete the
 watchdog, one line `🐢 disk — <stderr> — free disk space, then
 /loop-issues`. Phases of lots already in flight are never held.
+Exit 0 and `<integration>` not on origin yet (`git ls-remote --heads
+origin refs/heads/<integration>` prints nothing) → create it before the spawn:
+`git push origin origin/<default>:refs/heads/<integration>`.
 
 1. **Select** — first replay Step 0's fresh-instructions test and
    `skillead state fresh` (not `model`: the session's model is set); behind
-   on a clean checkout → `git pull --ff-only`. An issue named in the invocation arguments is
-   selected as is, whatever its labels, and the loop stops after its
-   summary line. Else a split issue with unchecked tasks → next task,
+   on a clean checkout → `git pull --ff-only`.
+
+   **Check before selecting**, on every path below: no issue is
+   selected before `skillead check issue <gh|glab> <project> <n>`
+   passes. A queue candidate adds the template sections (below); any
+   other issue (named by its number in the invocation, naming a red
+   job, a dependency of step 3) runs it without them: only a label
+   starting with `blocked` refuses it, never its body or an open
+   dependency. The next task of a split issue already started is not
+   checked again. Exit 2 → `#<n> — <its stderr>` in the skip list of
+   `state.md`, next candidate; the check runs again at every selection,
+   so removing the label frees the issue. Exit 1 (forge unreadable) →
+   stop the selection, nobody skipped, one line `🐢 #<n> not started —
+   <its stderr>`.
+
+   **Paths.** An issue named in the invocation arguments comes first,
+   and the loop stops after the summary line of the last one started,
+   once no named issue is left to check. Refused →
+   also one line `⛔ #<n> refused — <its stderr>` in the chat, and it
+   leaves `queue:`: said once per run. Then the next named issue, never
+   the paths below. That refusal leaves no named issue to start and no
+   lot is in a slot, `held:` or `queued:` → `mode: drain`, then
+   `skillead state tick` (§ The loop): work already `integrated:` goes
+   to the closing, else the loop stops.
+   No issue named → a split issue with unchecked tasks → next task,
    step 3. Else the pipeline of `origin/<default>` or the last
    `ci/release` e2e is red → its
-   repair comes first: the open issue that names the failing job,
-   else write its draft (job, first error lines) at
+   repair comes first: the open issue that names the failing job
+   (refused → no draft and no other issue for that job, which stays
+   red; go on to the queue); no such issue →
+   write its draft (job, first error lines) at
    `${CLAUDE_PLUGIN_ROOT}/skills/issue/SKILL.md` § Body template, spawn ONE
    `skillead:issue-publisher` with the draft path, the label `needs-triage`
    (never `ready-for-agent`), the Step 0 forge facts and
@@ -271,13 +298,9 @@ watchdog, one line `🐢 disk — <stderr> — free disk space, then
    lowest IID; one whose files a lot in flight touches only when
    nothing else remains. Scope drained → the closing. Draft mode: skip
    candidates with an MR from an `agent/issue-<n>` branch open or merged
-   into `<integration>`, or on the skip list. Each queue candidate then runs, with
-   `LOOP_INTEGRATED` = the issue numbers of the `integrated:` lines,
-   `skillead check issue <gh|glab>
-   <project> <n> <Template sections…>`; exit 2 → `#<n> — <its
-   stderr>` (`blocked by #N`, `outside template`) in the skip list of
-   `state.md`, next candidate; exit 1 (forge unreadable) → stop the
-   selection and report its stderr, nobody skipped. These lines are rewritten at every
+   into `<integration>`, or on the skip list. A queue candidate's check runs with
+   `LOOP_INTEGRATED` = the issue numbers of the `integrated:` lines and
+   ends with `<Template sections…>`. The skip lines are rewritten at every
    selection, except a step-3 `blocked by #<m>` line: it survives and
    skips its issue in both modes while #m is open (#m's state read as
    `skillead check issue` reads a blocker). A closed or `integrated:` blocker frees its issue. None, no lot in a
@@ -302,7 +325,7 @@ watchdog, one line `🐢 disk — <stderr> — free disk space, then
    |---|---|---|
    | `skillead:loop-builder` `contract` | the FIRST `CONTRACTED` | never the contract: the simplification pass (a) |
    | | `CONTRACTED`, after (a) | the contract checks (b), then the review choice (c) |
-   | | `NEEDS-CLARIFICATION <path>` | on an open dependency without MR → select that dependency next; on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1) |
+   | | `NEEDS-CLARIFICATION <path>` | on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode, with its `❓` line of step 6); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1) |
    | `skillead:loop-contract-reviewer`, **one round, never two** (d) | `CONTRACT-OK` | `build 1`, handed the review path (its `minor` lines amend the contract) |
    | | `CONTRACT-REWORK <path>` | `contract` once more with that path (amends, answers each finding) → the contract checks (b) again → `build 1` whatever else that amendment says. The shipper copies the open findings into `pack-1.md` and the code review judges them on the diff |
    | `skillead:loop-builder` `build <k>` | `SLICED <k> <note>` | a `## Mechanic` section in the note → spawn ONE `skillead:loop-mechanic` with it verbatim → `DONE <path>`. Then `build <k+1>` while slices remain, else `skillead:loop-shipper` `pack` |
@@ -480,11 +503,11 @@ watchdog, one line `🐢 disk — <stderr> — free disk space, then
    `skillead state count <state.md>` (counter and rework rate), then
    the lines of the lot's `slowness.md`; every reply ends with that
    counter. Nothing else
-   reaches the chat but 🐢 and a question: the rest goes to `<report-root>/to-know-<loop>.md`.
+   reaches the chat but 🐢, step 1's ⛔ and a question: the rest goes to `<report-root>/to-know-<loop>.md`.
    A phase transition that ends no lot writes NOTHING in the chat —
    no recap of a report, no "slot 2 is building", no decision
    explained: the turn ends on the spawn. A reply is a summary line
-   (with its counter), a 🐢, a 🔧, or the answer to the user's own
+   (with its counter), a 🐢, a ⛔, a 🔧, or the answer to the user's own
    question; anything longer goes to `a-savoir`. (User, 2026-10-15:
    « don't trickle out what happens outside the counter ».)
 
@@ -582,8 +605,8 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
   same time » — two slots sat idle behind one held lot).
 - A slot never waits on a file overlap: the N slots asked are N
   lots in flight while the queue holds a selectable issue. Only a
-  declared `blocked by` (step 1) or the disk (§ The loop) keeps an
-  issue out of a slot.
+  label starting with `blocked`, a declared `blocked by` (step 1) or
+  the disk (§ The loop) keeps an issue out of a slot.
 - Forge list calls narrowed on the first attempt (`per_page`,
   `labels`, `state`); an overflowing response is parsed from its
   persisted file.
@@ -637,8 +660,8 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
   <time as UTC ISO-8601, date -u +%FT%TZ>`; « resume » → `run` (the
   same words in any language).
   `skillead state tick` alone reads it.
-- Only user interruption ends the loop, the summary line of an
-  issue named in the invocation, or the disk, model and drained
+- Only user interruption ends the loop, the summary line of the last
+  named issue started (step 1), or the disk, model and drained
   stops (§ The loop, Step 0); every way run
   `skillead loop_running stop` first. The
   acknowledging reply ends with `💡 /reflect — mine this run for

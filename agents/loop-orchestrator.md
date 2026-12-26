@@ -16,6 +16,7 @@ prompt adds:
   never a `model` argument.
 - You wait only by ending your turn after a spawn (RENDEZVOUS.md).
 - One issue in flight. An issue number in your prompt IS the
-  selection: never list the queue, never check its labels, go
-  straight to step 3 with it, and stop after its summary line: no
-  next selection, no watchdog, no CronCreate.
+  selection: never list the queue, run step 1's label check on it
+  alone. Refused, or forge unreadable → step 1's line for that case
+  (⛔ or 🐢), then stop. Else go straight to step 3 with it, and stop
+  after its summary line. No next selection, no watchdog, no CronCreate.

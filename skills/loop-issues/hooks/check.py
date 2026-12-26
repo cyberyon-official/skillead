@@ -2,7 +2,9 @@
 """Mechanical checks of the loop; exit 2 = refused, reason on stderr.
 
 Exit 1 = forge or usage error, never a refusal.
-  check.py issue <gh|glab> <project> <n> <template section>…
+  check.py issue <gh|glab> <project> <n> [<template section>…]
+    A label starting with `blocked`, in any case, refuses first. No
+    section given → labels only: the body and its blockers are not judged.
     LOOP_INTEGRATED="<n>…": blockers merged into the run's integration
     branch, still open on the forge until the closing MR, count as done.
   check.py contract <contract.md>
@@ -30,9 +32,9 @@ NEED_ID = re.compile(r"(?<!\w)N[0-9]+(?!\w)")
 # ---------------------------------------------------------------- issue
 
 def issue_json(forge: str, project: str, n: str) -> dict:
-    """{body, open} of issue n of project on forge; Fail on any forge error."""
+    """{body, open, labels} of issue n of project on forge; Fail on any forge error."""
     if forge == "gh":
-        argv = ["gh", "issue", "view", n, "-R", project, "--json", "body,state"]
+        argv = ["gh", "issue", "view", n, "-R", project, "--json", "body,state,labels"]
     elif forge == "glab":
         argv = ["glab", "api", f"projects/{project}/issues/{n}"]
     else:
@@ -45,15 +47,24 @@ def issue_json(forge: str, project: str, n: str) -> dict:
         raise L.Fail(out.stderr.strip())
     try:
         data = json.loads(out.stdout)
-    except ValueError:
+        labels = [label["name"] for label in data["labels"]] if forge == "gh" else data["labels"]
+        if not isinstance(labels, list) or not all(isinstance(name, str) for name in labels):
+            raise TypeError("labels")
+    except (ValueError, KeyError, TypeError):  # unknown labels never read as "not blocked"
         raise L.Fail(f"{forge}: unreadable answer for #{n}")
     if forge == "gh":
-        return {"body": data.get("body") or "", "open": data.get("state") == "OPEN"}
-    return {"body": data.get("description") or "", "open": data.get("state") == "opened"}
+        return {"body": data.get("body") or "", "open": data.get("state") == "OPEN", "labels": labels}
+    return {"body": data.get("description") or "", "open": data.get("state") == "opened", "labels": labels}
 
 
 def check_issue(forge, project, n, sections, fetch=issue_json):
-    body = fetch(forge, project, n)["body"]
+    issue = fetch(forge, project, n)
+    for label in issue["labels"]:
+        if label.lower().startswith("blocked"):
+            raise L.Refuse(f'on hold by label "{label}" — remove the label, then run the loop again')
+    if not sections:
+        return
+    body = issue["body"]
     for name in sections:
         if not any(line.startswith("**" + name) for line in body.splitlines()):
             raise L.Refuse("outside template")

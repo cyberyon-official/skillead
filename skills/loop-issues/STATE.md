@@ -12,14 +12,14 @@ no other line: brakes and history go to `brakes.md`, findings to
 
 | Line | Written by | Read by |
 |---|---|---|
-| `mode: run` \| `mode: drain` \| `mode: pause-until <time>` | Step 0 (new run: `run`); the user's words (SKILL.md § Rules); the closing request (`drain`) | `skillead state tick` |
+| `mode: run` \| `mode: drain` \| `mode: pause-until <time>` | Step 0 (new run: `run`); the user's words (SKILL.md § Rules); the closing request, or step 1's refusal of the last named issue (`drain`) | `skillead state tick` |
 | `slot <s>: free` | Step 0, a slot's lot leaving | you |
 | `slot <s>: #<n> <phase> <subagent_type> since <time> — <report dir>` | every spawn | `skillead state tick` (budget 🐢, appended ` 🐢 <spent>/<budget> min`) |
 | `slot <s>: #<n> <phase> <subagent_type> done — <report dir>` | the phase's notification (a finished phase never ages) | you |
 | `planned: <N> (+<k>)` | Step 0 (`+0`), each issue the loop creates (`+1`) | `skillead state count` |
 | `queue: #<n> #<m> …` | Step 1 (the run's scope), each issue the loop creates | Step 1 |
 | `done: #<n> <summary line>[ rework]` | Step 6, per finished lot | `skillead state count` |
-| `skip: #<n> — <reason>` | Step 1 (`blocked by #N`, `outside template`, a draft failure) | Step 1 |
+| `skip: #<n> — <reason>` | Step 1 (`on hold by label "<name>" …`, `blocked by #N`, `outside template`, a draft failure) | Step 1 |
 | `held: contract #<n> — <disk reason>` | the disk check before a new lot | the next lot's notification (retried first) |
 | `stopped: <disk\|model\|drained> — <reason>` | the loop's stops | Step 0 of the next session (dropped there) |
 | `integration: <branch>` | Step 0 (none yet: `loop/<UTC date>`) | every phase (`<integration>`), the closing |
