@@ -134,6 +134,7 @@ every push:
 | On Windows, the guards miss some PowerShell forms, for example: a command inside `try { … }`, a program started with `Start-Process`, a typed assignment such as `[string]$x = …`, a backtick escape inside double quotes, a setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`). They also take some commands that only name a test tool, such as `(Get-Content vitest.config.ts).Count`, or `sed -n`, `cmp`, `file` and `python -m py_compile` in plain PowerShell, for a test run | The missed commands can pass. For a strict limit, use the forge's permissions and branch protection. A builder whose read is refused runs `cat`, `grep` or one of those four commands through Git Bash; a command made of plain reads alone passes. |
 | A role that can write a file can also edit one: Copilot grants both together | Their instructions limit them to their reports. |
 | skillead does not enforce the tier each role names (Opus; Sonnet for the loop's shipper and mechanic): every role, the loop and the issue recon may run on the model you chose in Copilot, of any family | Pick a model with `/model` before you start. `process` stops at once only for a Claude model (`claude-…`) below the floor (`FLOOR` in `skills/process/hooks/state.py`) or without a version, as on Claude Code. Another family is never stopped for its version. |
+| The models a project declares per role (`models` in [the profile](#adapt-the-hooks-to-a-project)) are not applied | `process` says so in one line at start. Set your own with `/subagents`. |
 | A role's effort level is ignored | It follows the session's. |
 | A project or personal skill of the same name hides skillead's, without a warning | Rename or remove the other skill; `copilot skill list` shows which one loaded. |
 
@@ -253,6 +254,7 @@ phpunit, mix and swift.
 | `frontend` | `check.py contract` | Regex of frontend paths: a front lot owes an e2e test per need. `LOOP_FRONTEND` overrides. |
 | `generated` | `check.py overlap` | Regex of generated paths, which never hold a lot. `LOOP_GENERATED` overrides. |
 | `toolchain_notes` | orchestrator, every agent | A markdown file of the repo with the toolchain's rules (build cache, artefact repair, banned commands). |
+| `models` | `process`, on Claude Code | The model of each loop role you name, for example <code>"models": {"Reviewer": "sonnet"}</code>. Models: `haiku`, `sonnet`, `opus`, `fable`. Roles: the agents the loop spawns except the Publisher, named as in [CONTEXT.md](CONTEXT.md); the Breakers follow the QA executor. A role you leave out keeps its default. The file is shared, so this decides what each user of the project spends. A choice can go below the role's default tier. If Claude Code replaces a declared model without reporting it, the loop cannot show it. |
 
 A `<key>_extra` key appends to the default list instead of replacing it.
 Examples: `skills/process/profiles/generic.json` and

@@ -73,13 +73,13 @@ Anything that slows a phase: a budget overrun (🐢, logged in `slowness.md`), a
 The repo's `.claude/skills/verify/SKILL.md`: gates, per-slot values, how to start, seed and probe the QA stack.
 
 **Profile**:
-The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes.
+The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes, and the model declared for a role, which may be below the role's **Tier**.
 
 **Project type**:
 What `/skillead:setup` configures a new project for: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). A project of several kinds takes the first that applies, in that order. It is not a surface `qa` tests.
 
 **Tier**:
-The model family a role pins in its `model:` field: `opus` or `sonnet`, never a version. Tiers rank sonnet < opus < fable. Claude Code runs the newest model of the tier, and the loop passes a session of the pin's tier or a higher one; on Copilot the user's choice runs instead.
+The model family a role pins in its `model:` field: `opus` or `sonnet`, never a version. Tiers rank sonnet < opus < fable. Claude Code runs the newest model of the tier, or the model the **Profile** declares for the role, and the loop passes a session of the pin's tier or a higher one; on Copilot the user's choice runs instead.
 
 **Floor**:
 The oldest Claude model version (`claude-…`) the loop runs on, on both platforms. It is `FLOOR` in the `state model` hook, the one place a version is written.

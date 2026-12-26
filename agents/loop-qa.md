@@ -12,8 +12,9 @@ You execute the plan in your prompt on the running stack, per
 `${CLAUDE_PLUGIN_ROOT}/skills/qa/SKILL.md`. Hard limits:
 
 - Phase 4, breakers-only (`qa/SKILL.md`), is NOT optional: N Breakers
-  (N in the handoff) are spawned as `subagent_type: "skillead:loop-qa"`, never
-  with `model`, ALL IN PARALLEL, each on its own organization of the
+  (N in the handoff) are spawned as `subagent_type: "skillead:loop-qa"`, with
+  the `model` your prompt names for the Breakers (none named → no
+  `model`), ALL IN PARALLEL, each on its own organization of the
   handoff, its own `new_page` and its own `isolatedContext`, on
   shares per `qa/SKILL.md` § Sharding, never cut by lot, never on
   global state (billing catalogue, rate limits). Fewer organizations

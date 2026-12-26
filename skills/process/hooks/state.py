@@ -4,6 +4,8 @@
 Exit 1 = usage or unreadable state, never a refusal.
   state.py tick <state.md>            phase times, budget marks, then the loop mode
   state.py model <state.md> <serving model id>
+                                      checks the session's model, then checks
+                                      and lists the models declared per role
   state.py fresh                      skill files changed since the last read
   state.py count <state.md> [<report-dir>…]
                                       phase times, progress counter, then
@@ -32,6 +34,7 @@ SLOT = re.compile(r"^(?:slot [0-9]+|queued): (?P<issue>#\S+) (?:!\S+ \S+ )?(?P<p
 RUN = re.compile(r"^- (?P<role>.+?), (?P<phase>.+): (?P<since>\S+) → (?P<until>.+)$")  # a line of times.md
 FLOOR = (5, 2)  # the oldest Claude model version the loop runs on
 TIERS = ("sonnet", "opus", "fable")  # ranked, lowest first
+MODELS = ("haiku", *TIERS)  # what a project may declare for a role
 
 
 def budget(agent: str) -> int:
@@ -144,6 +147,40 @@ def model(state, serving):
     raise L.Refuse(f"model — serving {serving}, pinned {pinned}")
 
 
+def roles():
+    """Checks and lists the model the profile declares for each role."""
+    on_copilot = os.environ.get("COPILOT_AGENT_SESSION_ID")
+    try:
+        declared = L.load_profile().get("models", {})
+    except L.Fail:
+        if on_copilot:
+            return
+        raise
+    if declared == {}:
+        return
+    if on_copilot:
+        print("The models this project declares per role are not applied on Copilot CLI: "
+              "set your own with `/subagents`.")
+        return
+    agents = "\n".join(L.section(L.read_text(L.SKILL_DIR / "SKILL.md"), "Agents"))
+    defaults = dict(re.findall(r"^\| ([^|(]+?)(?: \([^|]*\))? \| `skillead:[^`]+` \| ([a-z]+) · ", agents, re.M))
+    if isinstance(declared, dict):
+        faults = [f"unknown role {role!r}" for role in declared if role not in defaults]
+        faults += [f"unknown model {name!r} for {role!r}" for role, name in declared.items() if name not in MODELS]
+    else:
+        faults = [f"{declared!r} is not an object of role to model"]
+    if faults:
+        raise L.Refuse(f"`models` in the project's profile (`.claude/{L.PROFILE_NAME}`, or `LOOP_PROFILE`): "
+                       f"{', '.join(faults)}; correct or remove the entry. "
+                       f"Roles: {', '.join(defaults)}. Models: {', '.join(MODELS)}. "
+                       "The Orchestrator is the session itself: set its model with `/model` or the `model` setting.")
+    for role, name in declared.items():
+        print(f"{role}: declared {name}, default {defaults[role]}")
+    if os.environ.get("CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "").lower() in ("1", "true", "yes", "on"):
+        print("The declaration has no effect: CLAUDE_CODE_SUBAGENT_MODEL_FORCE runs every subagent on one model. "
+              "Unset it to apply the declaration.")
+
+
 def skill_files():
     for root, dirs, names in os.walk(L.SKILL_DIR):
         dirs[:] = [d for d in dirs if d != "__pycache__"]
@@ -215,6 +252,7 @@ def main(argv):
         tick(args[0])
     elif mode == "model" and len(args) == 2:
         model(*args)
+        roles()
     elif mode == "fresh" and not args:
         fresh()
     elif mode == "count" and args:

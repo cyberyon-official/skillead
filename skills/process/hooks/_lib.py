@@ -261,8 +261,10 @@ def load_profile(cwd=None) -> dict:
     if path:
         try:
             data = json.loads(read_text(path))
+            if not isinstance(data, dict):
+                raise ValueError("not a JSON object")
         except (OSError, ValueError) as e:
-            raise Fail(f"profile {path}: {e}")
+            raise Fail(f"profile {path}: {e}; correct this file or `LOOP_PROFILE`")
         for key, value in data.items():
             if key.endswith("_extra") and key[:-6] in profile:
                 profile[key[:-6]] = list(profile[key[:-6]]) + list(value)
