@@ -1,6 +1,6 @@
 ---
 name: process
-description: Standing implementation loop — autonomously implement the issues the invocation names (and those the loop creates), nothing else. Per issue — an opus builder in fresh phases (contract of shapes, build slices, ship), one opus contract review before any code, a sonnet shipper for pack and deliver (comply triage, MR), opus review rounds (ponytail-review + quality-bar-review) judged on unpaid shapes until convergence (cap 3), push as draft, merge into the run's integration branch after a workspace check, repeat; once that scope is drained or on « close the loop », full gates and one QA on that branch, then one MR to the default branch.
+description: Standing implementation loop — autonomously implement the issues the invocation names (and those the loop creates), nothing else. Per issue — an opus builder in fresh phases (contract of shapes, build slices, ship), one opus contract review before any code, an opus navigator that writes each step's tests before the code and alone changes them, a sonnet shipper for pack and deliver (comply triage, MR), opus review rounds (ponytail-review + quality-bar-review) judged on unpaid shapes until convergence (cap 3), push as draft, merge into the run's integration branch after a workspace check, repeat; once that scope is drained or on « close the loop », full gates and one QA on that branch, then one MR to the default branch.
 ---
 
 # Loop orchestrator
@@ -22,16 +22,16 @@ pinned agent already names its brief: a spawn prompt never renames
 one (a `REVIEWER.md` that does not exist cost a `find` in 41
 reviews). A spawn prompt hands facts and the
 brief's absolute path, never a paraphrase of it — and never rewrites a
-phase's gate scope: the brief decides it (the builder checks its
-crates and writes its contract's tests without running them, `pack`
+phase's gate scope: the brief decides it (the Navigator writes the
+contract's tests, it and the builder run those tests only, `pack`
 and `deliver` run comply only, a lot's merge into `<integration>`
 runs the launch pack's merge command, and every other test, the full gates
 and QA run once, on `<integration>`, at the closing (§ Closing —
-user, 2026-10-20: no test per lot); a
+user, 2026-10-20: no test per lot but its own); a
 prompt that asked for the full trio at pack cost ~15 min on one lot,
 2026-09; four slots compiling the full gates per lot froze the
 machine, 2026-10-15). `skillead spawn_guard` refuses a phase prompt
-that names a gate. A merge-queue red sends its lot back to `ship`; it
+that names a gate. A merge-queue red sends its lot back to step 3 (f); it
 never widens the next lots' gates — a lesson that would goes to
 `/reflect` on the brief.
 
@@ -74,17 +74,23 @@ and run; never respawn on another model.
 | Role | `subagent_type` | Model · effort | Spawned by | Budget (min) |
 |---|---|---|---|---|
 | Builder (`contract`, `build <k>`, `ship`) | `skillead:loop-builder` | opus · medium | you, once per phase | 40 |
+| Driver (the Builder coding) | `skillead:loop-builder` | opus · medium | — | 40 |
+| Navigator (`tests <k>`, `tests ship <r>`) | `skillead:loop-navigator` | opus · medium | you, before a `build <k>`, on a dispute, on a finding or a block about a test | 40 |
 | Contract reviewer | `skillead:loop-contract-reviewer` | opus · medium | you, ONCE per issue | — |
 | Shipper (`pack`, `deliver`, `publish`) | `skillead:loop-shipper` | sonnet · medium | you, once per phase | 60 |
 | Reviewer | `skillead:loop-reviewer` | opus · medium | you, once per round | 15 |
-| Mechanic (tests of the closed list, codegen, brakes, the queue head's merge) | `skillead:loop-mechanic` | sonnet · medium | you, after a `build <k>` that lists tasks, on a brake, at the queue head | 15 |
+| Mechanic (codegen, brakes, the queue head's merge) | `skillead:loop-mechanic` | sonnet · medium | you, after a `build <k>` that lists tasks, on a brake, at the queue head | 15 |
 | QA executor (Breakers only) | `skillead:loop-qa` | opus · medium | you, on `QA-READY` | 15 × lots ÷ N |
 
 Budget = spawn → notification; `skillead state tick` reads this column.
 
+Driver is the Builder under another name: a model declared for either
+one goes on EVERY `skillead:loop-builder` spawn.
+
 Builder phases: `contract`, one `build <k>` per slice, `ship`.
+Navigator phases: one `tests <k>` before each `build <k>`, `tests ship <r>`.
 Shipper phases: `pack`, `deliver`, `publish`. The contract reviewer reviews it ONCE: the substance is decided there and costs no rework. Every phase is a
-fresh context. Only YOU spawn: builder and shipper have no `Agent`
+fresh context. Only YOU spawn: builder, navigator and shipper have no `Agent`
 tool — a child's notification never resumes a subagent, it froze a
 thread 30-60 min each time. Review rounds (pack, review, ship) run until `MERGEABLE`,
 cap 3; QA runs once per closing, on every lot together (§ Closing).
@@ -329,22 +335,31 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    and the files of the previous phases. End your turn after each
    spawn. At each notification, find the agent's row and result
    below, do what it says; a letter sends you to the note of that
-   letter.
+   letter. A step is a slice `<k>` or a round `ship <r>`. **The first turn
+   of a slice** is the Navigator's `tests <k>`, then the Builder's
+   `build <k>`; its line in the contract's `Slices` changes that:
+   `turns: Builder` → `build <k>` at once, `turns: Navigator` → no
+   `build <k>` unless a test stays red.
 
    | Agent, phase | Result | Next |
    |---|---|---|
    | `skillead:loop-builder` `contract` | the FIRST `CONTRACTED` | never the contract: the simplification pass (a) |
    | | `CONTRACTED`, after (a) | the contract checks (b), then the review choice (c) |
    | | `NEEDS-CLARIFICATION <path>` | on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1). A lot that leaves its slot to wait ends as step 6 says: its `❓` line, its times, its `done:` line. That `❓` line never stops the loop when its dependency is selected next |
-   | `skillead:loop-contract-reviewer`, **one round, never two** (d) | `CONTRACT-OK` | `build 1`, handed the review path (its `minor` lines amend the contract) |
-   | | `CONTRACT-REWORK <path>` | `contract` once more with that path (amends, answers each finding) → the contract checks (b) again → `build 1` whatever else that amendment says. The shipper copies the open findings into `pack-1.md` and the code review judges them on the diff |
-   | `skillead:loop-builder` `build <k>` | `SLICED <k> <note>` | a `## Mechanic` section in the note → spawn ONE `skillead:loop-mechanic` with it verbatim → `DONE <path>`. Then `build <k+1>` while slices remain, else `skillead:loop-shipper` `pack` |
-   | `skillead:loop-shipper` `pack <r>` | `BLOCKED` on the test guard | `ship <r>` with that report, then `pack` again; a second → step 4 as flagged draft, never merged, even in automerge |
+   | `skillead:loop-contract-reviewer`, **one round, never two** (d) | `CONTRACT-OK` | the first turn of slice 1, handed the review path (its `minor` lines amend the contract) |
+   | | `CONTRACT-REWORK <path>` | `contract` once more with that path (amends, answers each finding) → the contract checks (b) again → the first turn of slice 1 whatever else that amendment says. The shipper copies the open findings into `pack-1.md` and the code review judges them on the diff |
+   | `skillead:loop-navigator` `tests <k>` or `tests ship <r>` | `RED <tests.md>` | the Builder of that step (`build <k>` or `ship <r>`), handed `tests.md` |
+   | | `GREEN <tests.md>` | the same; but `tests <k>` of a `turns: Navigator` slice, outside a dispute → the first turn of the next slice, else `pack 1`; and after a `BLOCKED` → that phase again (f) |
+   | `skillead:loop-builder` `build <k>` or `ship <r>` | the step's FIRST `DISPUTED <dispute-<step>.md>` | the Navigator of that step (`tests <k>` or `tests ship <r>`) with that file, then the Builder of that step again, whatever the Navigator's verdict; from here on the step's phases end in `-disputed` (STATE.md § Phase times) |
+   | | a second `DISPUTED` on that step | step 5, with both positions (step 6) |
+   | `skillead:loop-builder` or `skillead:loop-navigator`, any phase | `FAILED <path>` | step 5 |
+   | `skillead:loop-builder` `build <k>` | `SLICED <k> <note>` | a `## Mechanic` section in the note → spawn ONE `skillead:loop-mechanic` with it verbatim → `DONE <path>`. Then the first turn of slice `<k+1>` while slices remain, else `skillead:loop-shipper` `pack` |
+   | `skillead:loop-shipper` `pack <r>` | `BLOCKED` | who answers (f), then `pack` again; a second → step 4 as flagged draft, never merged, even in automerge |
    | | `PACKED <pack-<r>.md>` | spawn ONE `skillead:loop-reviewer` with `r`, the pack path, its findings path `review-<r>.md`, `REVIEW.md` path, `<main-repo>` |
-   | `skillead:loop-reviewer` | `MERGEABLE` or `REWORK <path>` | spawn `skillead:loop-builder` `ship <r>` with the findings path and the verdict |
-   | `skillead:loop-builder` `ship <r>` | `SHIPPED <ship-<r>.md>` | `MERGEABLE`, `r = 3` or a `ship` that committed no code → `skillead:loop-shipper` `deliver` with it (open findings ship flagged `[review not converged]`); else `pack <r+1>` |
+   | `skillead:loop-reviewer` | `MERGEABLE` or `REWORK <path>` | a `## For the Navigator` section in the findings → `skillead:loop-navigator` `tests ship <r>` with them first, whatever the verdict. Then spawn `skillead:loop-builder` `ship <r>` with the findings path and the verdict |
+   | `skillead:loop-builder` `ship <r>` | `SHIPPED <ship-<r>.md>` | `MERGEABLE`, `r = 3` or a `ship` that committed no code in a round without a Navigator's turn → `skillead:loop-shipper` `deliver` with it (open findings ship flagged `[review not converged]`); else `pack <r+1>` |
    | `skillead:loop-shipper` `deliver` | `DELIVERED <report>` | step 4 in the SAME turn, no spawn in between and no turn ended on it. Its Breaker map waits in `ship-<r>.md` for the closing (§ Closing) |
-   | | `BLOCKED <deliver.md>` (comply residue) | spawn `skillead:loop-builder` `ship` once more with deliver.md, then `deliver` again; a second `BLOCKED` → step 4 as flagged draft |
+   | | `BLOCKED <deliver.md>` | who answers (f), handed deliver.md, then `deliver` again; a second `BLOCKED` → step 4 as flagged draft |
    | | `FAILED <path>` | step 5 |
 
    (a) **Simplification pass.** `SendMessage` the SAME builder (still
@@ -363,10 +378,10 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    `Slices`, and run, in `<main-repo>`, `LOOP_BASE=origin/<integration>
    skillead check contract <contract.md>`: exit 2 → `contract` once
    more, handed its stderr; a second exit 2 → step 5. No contract
-   review, no `build 1` until it passes. Then `skillead check overlap
+   review, no turn of slice 1 until it passes. Then `skillead check overlap
    <contract.md> <contract.md of every other lot in a slot>`
    (`LOOP_GENERATED` = an ERE of Step 0's generated paths): exit 2
-   NEVER holds a lot — `build 1` starts anyway, its prompt naming the
+   NEVER holds a lot — slice 1 starts anyway, its prompts naming the
    lots in flight that share files (stderr) and asking for
    self-contained changes, no reformatting of existing code; the
    conflict is resolved at the pack's rebase or at the merge. A shared
@@ -376,7 +391,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
 
    (c) **Review choice.** One slice under ~150 changed lines and no new
    table, route or dependency in `Shapes`, or a lot touching only
-   tests, → `build 1`, no contract review: small issues ship in 30-60
+   tests, → the first turn of slice 1, no contract review: small issues ship in 30-60
    min that way, where a contract review costs ~25 min for findings
    the code review catches as well. Else spawn ONE
    `skillead:loop-contract-reviewer` with the contract path, its
@@ -391,12 +406,21 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    contract finding is cheap to carry into the code review; a round is
    not.
 
+   (f) **Who answers a `BLOCKED`** — the report's `For:` line.
+   `Navigator` → `tests ship <r>` with the report, then on `GREEN` the
+   blocked phase again, on `RED` `ship <r>` first. `Builder` → `ship <r>`
+   with it. `both` (a conflict that names a test file) → `ship <r>`
+   resolves it, then `tests ship <r>` judges the result and the rest goes
+   as for `Navigator`. No `For:` line (the turn limit, a merge-queue head)
+   → `both` when a conflict names a test file, else `Builder`. `<r>` is the
+   round of the blocked `pack`, or the last `ship`'s at `deliver`.
+
 4. **Verify** — from the report + forge only. Every row must hold:
 
    | Check | Holds when |
    |---|---|
    | MR | it exists on `<base>`, draft in draft mode, title `(closes #<n>)` |
-   | Contract | `Shapes`, `Tests` and a `## Simplification` section (the 80 % pass ran) |
+   | Contract | `Shapes`, `Tests` and a `## Simplification` section (the 80 % pass ran); `Tests` alone on a `#closing…` lot |
    | Contract review | its findings `applied` or `refuted — <evidence>`; ONE contract review |
    | Reviewer | `Necessary` written, zero `Unpaid shape` left open |
    | Code review | the last review `MERGEABLE` with every finding `fixed`, `unpaid — <reason>` (its line under `## Unpaid findings` of the last `ship-<r>.md`) or `dropped — <evidence>`; or `[review not converged]` at round 3 with the open findings as an MR comment |
@@ -463,9 +487,12 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
       merge origin/<integration>`, keep both sides, commit, push
       `HEAD:agent/issue-<n>`, step 1 again. Any other refusal →
       `BLOCKED` with it, no merge.
-   A `BLOCKED` head leaves the queue and goes back to `ship` with
-   the output. The next head's task is in flight before the relay
-   line.
+   A `BLOCKED` head leaves the queue and goes back to step 3 (f) with
+   the output, `deliver` being the phase that runs again. It takes a free
+   slot, and only its first `ship` prompt says that the lot is back from
+   the queue: that turn puts its pushed branch in the slot's worktree, a
+   second time would erase its work. The next head's task is in flight
+   before the relay line.
 
    **Registry and audit.** On `DONE`, run `skillead state merged
    <report-root>/findings.md <n> <report-dir>`: each line of the lot's
@@ -504,7 +531,9 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    lines:
    `✅ #<n> merged (!<mr>)` | `📝 #<n> drafted` |
    `⚠️ #<n> drafted flagged — <review|qa> not converged` | `❓ #<n>
-   needs clarification` | `❌ #<n> failed → re-queued`. Writing #n's
+   needs clarification` | `❌ #<n> failed → re-queued`. A lot blocked by a
+   dispute adds the test, the Builder's position (`dispute-<step>.md`) and
+   the Navigator's (`tests.md` § Answers). Writing #n's
    summary line retries a `held: contract` (disk) spawn before any
    other (§ The loop). The lot
    leaves its slot for a `done: #<n> <summary line> — <report dir>`
@@ -531,7 +560,9 @@ end of the queue, sets `mode: drain`
 and `closing: asked` in `state.md`. Once `tick` reads `drained`, the
 closing holds slot 1 as lot `#closing` (`slot 1: #closing <phase>
 <agent> since <time> — <report-root>/closing`), so `tick` reads
-`draining` and lets its phases and its fix lots run:
+`draining` and lets its phases and its fix lots run. Each lot opened
+below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
+`tests.md` of a former one would pass for its own.
 
 1. ONE `skillead:loop-shipper` `close` (SHIPPER.md) on
    `<worktrees dir>/loop-<date>`, handed the `integrated:` lines and
@@ -540,15 +571,23 @@ closing holds slot 1 as lot `#closing` (`slot 1: #closing <phase>
    ① ② green, SHIPPER.md § close; QA stack up), `DELIVERED`
    (no Breaker map: straight to 4) or `BLOCKED <close.md>` (each red with
    the lot whose merge first reddens it; a conflict with `<default>`
-   → lot `#closing`, branch `agent/closing`, at step 3).
+   → lot `#closing`, branch `agent/closing` from `origin/<integration>`,
+   at step 3, handed close.md: `tests ship 0` (worktree and contract),
+   `ship 0` (the merge), `tests ship 0` again (the merged tests; `RED` →
+   `ship 0` once more), then `pack 1`. Its merge commit is never rebased
+   or squashed, by the merge of its MR either: the next `close` would meet
+   the same conflict).
 2. `QA-READY` → ONE `skillead:loop-qa` with the handoff → verdict path →
    `skillead:loop-shipper` `publish` with it.
 3. Reds or a NO-GO → fix lots IN PARALLEL, one per group of specs
    (a Rust red: per crate; a NO-GO: per lot section), `#closing-fix-<k>`,
-   each at `ship` in a free slot (as many as free slots, the rest
-   wait; step 2's env file, BUILDER.md slice 1's worktree),
+   each at `tests ship 0`, then `ship 0` (so `pack 1` and a full first
+   review follow), in a free slot (as many as free slots, the rest wait;
+   step 2's env file),
    branch `agent/closing-fix-<k>` from `origin/<integration>`,
-   handed its rows of close.md or the verdict (tests: BUILDER.md § ship); each runs pack (test guard),
+   handed its rows of close.md or the verdict and the contracts of the
+   lots they come from (the Navigator writes the lot's `contract.md` and
+   its reproducing tests, `agents/loop-navigator.md`); each runs pack (test guard),
    review, deliver and the merge queue like any round. All merged → `close` again
    (a ② red: back to ②). Correctives at the closing
    are where tests get bent to go green (2026-10-15: one existing
@@ -683,6 +722,13 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
   stops (§ The loop, Step 0); every way run
   `skillead loop_running stop` first. With a lot still in a slot or
   `queued:`, the reply shows its times so far: `skillead state count
-  <state.md> <report dir of each such lot>`, `#closing…` lots left out. The
+  <state.md> <report dir of each such lot>`, `#closing…` lots left out.
+  A run that ends without a closing, whatever stops it → the reply gives
+  that command's output for every report dir of the run instead (its
+  `Not run during the lot` lines included), and says that the full suite
+  has not run on those lots. A lot without `lot-tests.log` in its report
+  dir is named with why it stopped: none of its tests ran. A lot stopped
+  before its last slice is named the same way: the tests of the slices it
+  did not reach never ran. The
   acknowledging reply ends with `💡 /reflect — mine this run for
   skill deltas`.

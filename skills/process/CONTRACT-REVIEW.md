@@ -25,11 +25,13 @@ one line per finding, exhaustive, tagged `blocker` / `major` /
 - **Creep** — a `Need`, `Tests` or `Slices` line the criteria do
   not need (a protocol, a table, a layer, a test of a choice).
 - **Missing** — a criterion or named risk without a `Need` or
-  `Tests` line, or a user-visible `Need` without its e2e line.
+  `Tests` line, a user-visible `Need` without its e2e line, a new name a
+  test calls without its signature in `Shapes`, or no `Run` line.
 - **Weakened check** — a `Changed tests` line no issue line pays
   (the behaviour the test pins is not one the issue changes): `blocker`;
   an `E2e impact` whose greps miss a changed route, string, default or
-  helper: `major`.
+  helper: `major`; a `Run` line that runs more than the lot's own tests:
+  `major`.
 - **Over-engineered** — a reframing that removes a shape while
   closing the same criteria; name the move and the shape. An invariant
   held at N sites instead of the one point they all pass through: `major`.
@@ -42,7 +44,7 @@ one line per finding, exhaustive, tagged `blocker` / `major` /
 
 Never write code, never prescribe a helper or a layer. Verdict:
 `CONTRACT-OK <path>` (no `blocker`, no `major`; the `minor` lines go
-to `build 1` as amendments, no round) or `CONTRACT-REWORK <path>`.
+to the first turn of slice 1 as amendments, no round) or `CONTRACT-REWORK <path>`.
 A finding that moves no shape and no test is `minor`. Write
 `contract-review-<c>.md`, then its `.done`; end with that one line. Never
 SendMessage.

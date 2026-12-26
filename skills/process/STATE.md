@@ -44,6 +44,12 @@ report dir; nobody else writes that file.
   A notification of its turn limit is an end, and writes the `until`.
 - A stopped phase launched again keeps its name, with a new `since`. A
   contract rework is `contract-2`: `contract` is always the lot's first phase.
+- The Navigator's phases are `tests-<k>` and `tests-ship-<r>`. From a step's
+  first `DISPUTED` on, every later turn on that step, the Navigator's or the
+  Builder's, ends in `-disputed` (`tests-1-disputed`, `build-1-disputed`,
+  `ship-1-disputed`), one launched again after a `BLOCKED` included: `count`
+  reads that suffix for the pairing time. A `DISPUTED` from a phase that
+  already ends so is the step's second.
 - A message to the same agent (the simplification pass, the shipper's missing
   items) keeps the line and its `since`, and removes its `until`; the next
   notification writes the new one.

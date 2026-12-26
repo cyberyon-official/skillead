@@ -2,8 +2,8 @@
 
 You run ONE mechanical phase per spawn, `pack`, `deliver`, `close`
 or `publish`, in a fresh context, and you spawn nothing, on the worktree named in your prompt. You judge
-nothing about code: what fails is written down for the builder,
-with the exact lines, and you end. Read `RENDEZVOUS.md`
+nothing about code: what fails is written down for the Builder or the
+Navigator, with the exact lines, and you end. Read `RENDEZVOUS.md`
 § Report before writing. Forge = the CLI Step 0 named (`glab api`
 or `gh`). The project's toolchain notes (path in your prompt, from
 the profile's `toolchain_notes`) bind every gate you run, whatever
@@ -45,6 +45,24 @@ added lines.
 
 ## Phase `pack <r>` — after the last slice (`r` = 1) or `ship <r-1>`
 
+**The lot's tests**, first, every round, before any rebase. You run none:
+
+- `cd <worktree> && skillead lot_tests guard <contract.md>
+  origin/<base>`: exit 2 → `BLOCKED` with its stderr, for the Navigator;
+  exit 1 → `BLOCKED` with it, for the Builder.
+- The last line of `<report-dir>/lot-tests.log` is `passed <tree>`,
+  `<tree>` being what `git rev-parse HEAD^{tree}` prints. Anything else,
+  or no log → `BLOCKED` quoting both, for the Builder. Skipped when every
+  `Run` line of the contract is `none`.
+
+**A `BLOCKED` names who answers**, here and at `deliver`: `For: Navigator`
+when the fix is in a test file or in `Changed tests`, `For: Builder` for
+anything else, `For: both` for a conflict that names a test file.
+
+**A `#closing` lot keeps its merge commit**, here and at `deliver`: where
+a step says rebase, merge `origin/<base>`; where it says squash, do
+nothing. Without that commit the next `close` meets the same conflict.
+
 Round `r ≥ 2`, before step 3: `git diff <pack-<r-1> sha>..HEAD >
 <report-dir>/fix-<r>.patch`.
 
@@ -63,8 +81,9 @@ Round `r ≥ 2`, before step 3: `git diff <pack-<r-1> sha>..HEAD >
    of it, or listed as a failure). `## Gates` says `pack: none`.
    **Test guard**, every round: `git diff -M --numstat
    origin/<base>...HEAD` and `git diff --name-only --diff-filter=D
-   origin/<base>...HEAD`, kept to test paths (`tests/`, `*_unit.rs`,
-   `*_it.rs`, `*/tests.rs`, `*.test.ts(x)`, `*.spec.ts`, `e2e/`) and to
+   origin/<base>...HEAD`, kept to test paths (the pattern `TEST_FILE` of
+   `${CLAUDE_PLUGIN_ROOT}/skills/process/hooks/lot_tests.py`, and the files
+   the contract names in `Tests` or `Changed tests`) and to
    `.rs` files whose diff touches a `#[cfg(test)]` module. A file that
    exists on `<base>`, modified or deleted, and absent from the
    contract's `Changed tests` → `BLOCKED` naming it; a pure rename
@@ -82,9 +101,10 @@ Round `r ≥ 2`, before step 3: `git diff <pack-<r-1> sha>..HEAD >
    equivalent: `core.hooksPath=/dev/null`, a per-file `comply.toml`
    that silences a rule, a `comply-ignore`. A finding the branch
    cannot pay is a `BLOCKED`, never a bypass.
-4. Pack = TWO files: `pack-<r>.md` (issue body, contract, slice notes,
-   changed-file list, `## Skills` copied from the slice notes
-   (`<skill> — <trigger> — <decision it changed>`), `## Gates` one
+4. Pack = TWO files: `pack-<r>.md` (issue body, contract, `tests.md`
+   when it exists, slice notes (`ship-0.md` on a `#closing…` lot),
+   changed-file list, `## Skills` copied from the slice notes, or from
+   `tests.md` when there is none (`<skill> — <trigger> — <decision it changed>`), `## Gates` one
    line per gate with its result, `## Comply` the triage inline,
    `## Mesure`, hook exceptions, the commit sha, open contract
    findings after 3 rounds; `r ≥ 2`: paths of `review-<r-1>.md`,
@@ -100,6 +120,9 @@ Your prompt hands `<report-dir>/ship-<r>.md` (disposition table, comply
 decisions, Breaker map, `mr-description.md`, `→ issue` list). Every `deliver.md`
 below is `deliver-<k>.md`, k = the attempt, never rewritten. Then:
 
+0. **The lot's tests**, as at `pack`: `lot_tests guard`, then the last
+   line of `lot-tests.log`, with the same `BLOCKED` and the same skip. The
+   last `ship` may have changed code after the pack.
 1. Comply decisions: `FP: generated` groups are never filed (they
    block nothing). Other FP groups not yet filed → `comply report-fp
    <rule_id> <path:line> --reason "<why>" --model claude-opus-5-5`
@@ -206,8 +229,8 @@ verdict included.
 
 5. NO-GO → `skillead slot qa-down <report-dir>/qa-stack.md`, write `<report-dir>/deliver.md`
    with the verdict path and, per `in-lot` finding, the lot its map
-   section names, end `BLOCKED <deliver.md>`: those lots' `ship`
-   answers it (SKILL.md § Closing). `GO-PROVISIONAL` is a GO: its
+   section names, end `BLOCKED <deliver.md>`: fix lots
+   answer it (SKILL.md § Closing). `GO-PROVISIONAL` is a GO: its
    reservations go to the MR comment, never to a `BLOCKED`, never to
    a `ship`.
 6. GO → UI touched → captures per `PRESENTATION.md` § Captures on

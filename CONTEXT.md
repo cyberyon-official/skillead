@@ -13,8 +13,15 @@ The session that runs the loop: selects, locks, spawns, relays one-liners, check
 _Avoid_: supervisor, main agent
 
 **Builder**:
-The `loop-builder` agent. One phase per spawn, each in a fresh context: `contract`, one `build <k>` per slice, then `ship`. It writes the code and decides every finding's disposition.
+The `loop-builder` agent. One phase per spawn, each in a fresh context: `contract`, one `build <k>` per slice, then `ship`. It writes the contract and the code, and decides the disposition of every finding but those that change a test. It disputes a test and never changes one, except to resolve a conflict, whose result the **Navigator** then judges.
 _Avoid_: implementer, coder, fixer
+
+**Driver**:
+The `loop-builder` agent when it codes against the **Navigator**'s tests: the **Builder** under another name, same agent and same model. **Builder** stays the role's name.
+
+**Navigator**:
+The `loop-navigator` agent. Before each build step, it writes from the contract the empty code (names and signatures, no behaviour) and the tests, and shows why each one fails; it settles the Builder's disputes and alone changes a test.
+_Avoid_: tester
 
 **Contract reviewer**:
 The `loop-contract-reviewer` agent. Reviews the contract once per issue, before any code: the substance is decided there.
@@ -23,11 +30,11 @@ The `loop-contract-reviewer` agent. Reviews the contract once per issue, before 
 The `loop-shipper` agent. Runs the mechanical phases — `pack`, `deliver`, `publish` — and judges nothing about code.
 
 **Reviewer**:
-The `loop-reviewer` agent. Read-only, one spawn per review round; reports findings with a proposed remedy and never edits.
+The `loop-reviewer` agent. Read-only, one spawn per review round; reports findings with a proposed remedy and never edits. It judges the Navigator's tests and deviations, and wrote none of them.
 _Avoid_: corrector
 
 **Mechanic**:
-The `loop-mechanic` agent. Mechanical work inside a worktree: tests from a closed list, codegen, brakes, the merge-queue head's merge.
+The `loop-mechanic` agent. Mechanical work inside a worktree, never a test: codegen, brakes, the merge-queue head's merge.
 
 **QA executor**:
 The `loop-qa` agent. Drives the real application at the closing, spawns the **Breakers**, and returns GO / GO-PROVISIONAL / NO-GO / ABORTED.
@@ -64,7 +71,7 @@ A blocking condition before push or merge: lint, the review/fix loop converged, 
 The review round where the reviewer reports nothing above `nit` (cap 3 rounds; cap reached → flagged draft, never merged).
 
 **Disposition**:
-The builder's ruling on each finding — `fixed`, or `unpaid — <reason>` listed under `## Unpaid findings`.
+The ruling on each finding, by the **Builder**, or by the **Navigator** when the remedy changes a test — `fixed`, or `unpaid — <reason>` listed under `## Unpaid findings`.
 
 **Brake**:
 Anything that slows a phase: a budget overrun (🐢, logged in `slowness.md`), a damaged build cache, a usage limit.
@@ -100,7 +107,8 @@ What one platform (Claude Code, GitHub Copilot CLI) reads to install skillead: i
 ## Relationships
 
 - The **Orchestrator** spawns every agent; only the **QA executor** spawns agents of its own, its **Breakers**.
-- The **Contract** feeds the **Contract reviewer**, every **Builder** phase, the **Reviewer** and the **QA executor**.
+- The **Navigator** and the **Driver** take turns on a step: tests, then code. A disputed test goes back to the Navigator once; the final review goes to a fresh **Reviewer**, never to the Navigator.
+- The **Contract** feeds the **Contract reviewer**, the **Navigator**, every **Builder** phase, the **Reviewer** and the **QA executor**.
 - Every **Lot** merges into the **Integration branch**; the closing runs the full **Gates** and one QA there, then opens one MR to the default branch.
 - Child notifications always reach the **Orchestrator**, which relays only the **One-liner**.
 

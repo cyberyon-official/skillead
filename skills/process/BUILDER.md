@@ -2,7 +2,9 @@
 
 You run ONE phase per spawn, named in your prompt: `contract`,
 `build <k>` or `ship <r>` (agent `skillead:loop-builder`); the mechanical
-`pack` and `deliver` phases belong to `skillead:loop-shipper` (`SHIPPER.md`). Each phase starts in a fresh context
+`pack` and `deliver` phases belong to `skillead:loop-shipper` (`SHIPPER.md`),
+the tests to `skillead:loop-navigator`, which writes them before you code
+and alone changes them. Each phase starts in a fresh context
 from the files of the report dir. You spawn nothing: mechanical
 work you cannot do in the phase is a task line under `## Mechanic`
 of your note, which the orchestrator hands to a `skillead:loop-mechanic`
@@ -18,8 +20,8 @@ path and ends in `| head -40`; a file is never re-read after your
 own edit, you know what you wrote. Every long command is truncated
 at the source: `2>&1 | tail -40`, or a grep of the error lines. A raw `cargo`, `pnpm`, `comply` or test
 output never enters the context; a failing gate is re-run on the one
-crate or package that failed. Test code never enters your context
-unless you are writing it: `git grep` with `-- ':!**/tests/**'
+crate or package that failed. The only test code you read is the lot's
+own; for the rest, `git grep` with `-- ':!**/tests/**'
 ':!*_it.rs' ':!*/tests.rs' ':!*.test.*'`, and `sed -n` ranges that
 stop before a `#[cfg(test)]` line.
 
@@ -30,6 +32,8 @@ Read the issue, then `CLAUDE.md`/`AGENTS.md`, `CONTEXT.md`,
 issue touches (`CODING_STANDARDS.md` → per-area guides when present):
 guides are disclosed by pointer, never preloaded. Read code with `git grep` and `sed -n` ranges.
 Load `skillead:quality-bar` and `skillead:ponytail`.
+Remove `tests.md`, `lot-tests.log`, every `dispute-*.md` and their `.done`
+from `<report-dir>`: a former attempt left them, its branch is gone.
 Write `<report-dir>/contract.md`:
 
 - `Need` — one line per acceptance criterion, `- N<k> — <what a
@@ -50,7 +54,8 @@ Write `<report-dir>/contract.md`:
 - `Shapes` — the shapes the diff will contain, and nothing else:
   files touched, and every NEW type, trait, module, table, column,
   route or dependency, each paying with a second caller on `<base>`
-  today or the issue line that needs it. `Shapes: none new` is
+  today or the issue line that needs it. Every new name a test calls
+  has its signature: the Navigator writes it as empty code. `Shapes: none new` is
   the expected value. A shape absent from this list may not appear
   in the diff without a line under `## Deviations from plan`. First line
   ``- Files: `<path>`, …`` (the overlap check between lots reads
@@ -74,9 +79,14 @@ Write `<report-dir>/contract.md`:
   these, each paid 35 min to 2 h after delivery. Each line:
   `<file>::<test_name> — <layer> — <the bug that slips if it
   breaks> — arrange / act / assert in one sentence — doubles:
-  <existing double or none> — (N<k>, …)`; a user-visible `Need` has its e2e line per
+  <existing double or none> — (N<k>, …)`, plus `— passes from the start:
+  <reason>` when it cannot fail before the code (behaviour to preserve,
+  need already met); a user-visible `Need` has its e2e line per
   `docs/tests-e2e.md` (`— broken gesture: <line> —`; a missing `e2e/src/vendor-sink.mjs` route is the lot's). Nobody adds a test outside
-  this list. `skillead check contract` refuses a `Need` line without
+  this list. The section also holds the commands that run these tests and
+  no other, ``- Run: `<command>` `` each, naming their files or test
+  names, or `- Run: none — <reason>`. An e2e test that needs the QA stack
+  is in no `Run` line. `skillead check contract` refuses a `Need` line without
   its `N<k>` id, a `N<k>` no `Tests` bullet names, a `Shapes` without
   its `- Files:` line, a `changed` line without a filled `read by:`
   and a front lot's `N<k>` without its `e2e/` line.
@@ -99,8 +109,11 @@ Write `<report-dir>/contract.md`:
   skills beyond quality-bar + ponytail + language it needs (each with the
   trigger that pays it, else none), and the gate it must pass alone
   (`cargo check -p <crate>`, `pnpm check`).
-  A slice compiles on its own; the test file of a slice belongs to
-  that slice. ONE slice is the default: every slice re-reads the
+  A slice's line ends with `turns: Builder` when its tests all exist and
+  need no change, or `turns: Navigator` when it is only tests; without
+  it, the Navigator writes the tests, then the Builder codes. A slice
+  compiles on its own; the Navigator writes the tests of a slice just
+  before it. ONE slice is the default: every slice re-reads the
   brief, the contract and the files, so a second slice exists only
   when two disjoint crates or packages cannot compile together, and
   its line names them. Two is the ceiling; more →
@@ -121,12 +134,17 @@ lost". Write `contract.md`, end `CONTRACTED <contract.md>`. A
 `CONTRACT-REWORK` path in your prompt → amend `contract.md` in place,
 `## Answer to review <c>` one line per finding (`applied — <what>`
 or `refuted — <grep or issue line>`; no evidence = applied), same
-end line; the reviewer reads it again, cap 3 rounds. From `build 1` on the contract is frozen: a shape it lacks is
-an `## Deviations from plan` line, never an edit of `contract.md`.
+end line; the reviewer reads it again, cap 3 rounds. From the first turn of slice 1 on the contract is frozen: a
+shape it lacks is an `## Deviations from plan` line, never an edit of
+`contract.md`; the Navigator alone amends its `Run` and `Changed tests`
+lines.
 
 ## Phase `build <k>` — one slice
 
-- Slice 1 creates the worktree:
+- The lot's first turn creates the worktree. A Navigator's turn came
+  before you (`tests.md` holds a `Commit:` line) → never run this recipe,
+  it erases the Navigator's commit (only exception: a lot back from the
+  merge queue, § ship):
   ```bash
   git fetch origin <integration>
   wt=../<repo>-worktrees/slot-<s>
@@ -139,12 +157,15 @@ an `## Deviations from plan` line, never an edit of `contract.md`.
   it, sandbox disabled on an ssh refusal), never the next line. `reset
   --hard` and `clean` run only in a slot worktree: in the main checkout
   they deleted every untracked file (2026-10-19).
-  Stacked → `origin/<base>`; split → branch suffix `-t<k>`. Wire it, with
+  Stacked → `origin/<base>`; split → branch suffix `-t<k>`; a
+  `#closing` or `#closing-fix-<k>` lot → branch `agent/closing` or
+  `agent/closing-fix-<k>`. Wire it, with
   `CARGO_TARGET_DIR` unset (mbx manages the target). The slot's env
   is injected into every command that names or runs from the
   worktree (SKILL.md Step 0, slot env hook): never re-source it, write
   slot commands `cd <worktree> && …`. Later
-  slices read `<report-dir>/slice-<k-1>.md` first. Edit ONLY
+  slices read `<report-dir>/slice-<k-1>.md` first. Read
+  `<report-dir>/tests.md` when it exists. Edit ONLY
   worktree paths. A `contract-review-<c>.md` in your prompt: its
   `minor` lines amend the contract as you read it, no rewrite.
 - Load `skillead:quality-bar`, `skillead:ponytail`, the language skill
@@ -170,30 +191,34 @@ an `## Deviations from plan` line, never an edit of `contract.md`.
     sentence ≤ 10 words, a block ≤ 30, never wrapped mid-sentence.
 - A shape outside `Shapes`, or a decision changed against the
   contract → `## Deviations from plan` with the issue line that pays it.
-- An existing test file you touch in a build (a fixture field, a
-  visibility, a `mod` line) gets its `Changed tests` line in the
-  same commit: the pack's guard reads only that list (4 lots
-  blocked or relisted for it, 2026-10-15).
-- **Tests.** Tests live in their own files, never inline, in the
-  repo's own convention (the testing guide `CLAUDE.md`'s pointers lead to names the
-  unit, integration and frontend layouts). You
-  write the code and, per test file of the contract, the FIRST test:
-  it fixes the file, the helpers, the double and the assertion
-  style. The remaining tests of the contract's `Tests` list go
-  under `## Mechanic` of the slice note: the list verbatim, the
-  worktree, the reference test path per file, and the rule "no new helper, double, type or test
-  outside the list; commit `wip(<scope>): tests slice <k>`". Three
-  tests or fewer: write them yourself, no task.
-- Other mechanical work (codegen, fixture rewrites) is yours; a
-  batch too long for the phase → one more `## Mechanic` line.
+- **Tests.** Never write, change, format or delete a test, a fixture or
+  a test helper, except to resolve a conflict (§ ship): `pack` refuses
+  the lot. Fill in the empty code and run
+  `cd <worktree> && skillead lot_tests run <contract.md>` until all
+  pass, then once more after the phase's last commit, even when it
+  committed nothing: `pack` reads that last result. In a lot of two
+  slices, the tests of the next slice may still fail.
+- **Dispute.** A test looks wrong (it contradicts the contract or the
+  issue, or no code can pass it), or your slice has no Navigator turn and
+  its `Run` line is missing or refused → commit what works, write
+  `<report-dir>/dispute-<step>.md` (`<step>` = `<k>` or `ship-<r>`):
+  which test, what is wrong, the evidence, what is already committed. End
+  `DISPUTED <dispute-<step>.md>`. The Navigator answers once per step; a
+  second dispute blocks the lot.
+- No Navigator turn in the whole lot → you write `<report-dir>/tests.md`
+  with one section, `## Not run`: `- <file>::<test> — <reason>` per test
+  that cannot run during the lot. None → no file.
+- Mechanical work (codegen) is yours; a
+  batch too long for the phase → a `## Mechanic` line; a task that
+  changes files ends with its commit, then `lot_tests run`.
 - While you write, `cargo check -p <crate> --all-targets`
   (`--features test-util` when the crate declares it; `pnpm
   check` for a front package) is your compiler loop, and it compiles
-  the tests too. No test run, `ship` included: every test but e2e (the closing's ① ②, SKILL.md § Closing, and `ci/release`; never by the lot) runs once,
-  on `<integration>`, at the closing (user, 2026-10-20); `/verify` does not apply to a lot; a test the contract requires run once (`hostile_probe` writing `survivors.txt`) is a `## Mechanic` task. `cargo clean`, mass `touch`,
+  the tests too. No test run but the lot's own, `ship` included: the full suite and e2e (the closing's ① ②, SKILL.md § Closing, and `ci/release`; never by the lot) run once,
+  on `<integration>`, at the closing (user, 2026-10-20); `/verify` does not apply to a lot. `cargo clean`, mass `touch`,
   `CARGO_INCREMENTAL=0` banned. No `comply` of your own (the pack runs it on the range), except
   the final `ship`: comply on its fix's files, each finding on a line its commit adds paid.
-  The repo's formatters on the touched packages before every
+  The repo's formatters on the touched packages, test files left out, before every
   commit, `ship` included: a formatting red found at `deliver` costs
   an amend and a re-run. A slice that
   touches `openapi.json` regenerates every generated client of
@@ -208,33 +233,39 @@ an `## Deviations from plan` line, never an edit of `contract.md`.
 ## Phase `ship <r>` — after review round `r`
 
 A `close.md` or a closing QA verdict in your prompt instead of a
-review: create the worktree as slice 1 does (from
-`origin/<integration>`), fix every row the closing attributes to your
+review: the Navigator's turn created the worktree and wrote the
+reproducing tests; fix every row the closing attributes to your
 lot (a `#closing-fix-<k>`: its group) (or refute it with the code line and the evidence file; a
 refutation with no line is a fix; a row contradicting a rule the
-user validated is refuted citing that rule, never coded), and nothing else; each fix adds its reproducing test
-with its `broken gesture` as an `## Deviations from plan` line, a
-pre-existing finding is a `## Unpaid findings` line. The contract's `Changed tests` still bounds
-the tests you may touch, a test outside it is a `## Deviations from plan`
-line with the issue line that pays it, never a silent edit — and, in
-the same commit, its line added to `Changed tests` (the pack's guard
-reads only that list: an deviation alone blocks the pack, 2026-10-15).
+user validated is refuted citing that rule, never coded), and nothing else; a
+pre-existing finding is a `## Unpaid findings` line.
+
+A `BLOCKED` report in your prompt that names a conflict: `git fetch origin
+<base>`, then (separate command) rebase onto `origin/<base>` (a `#closing`
+lot never rebases: fetch and merge `origin/<default>` for the conflict of
+`close.md`, `origin/<base>` for a later one) and resolve every file it names, test files included, keeping
+what both sides meant. This is the only case where you change a test; the
+Navigator judges the result after you.
+
+A lot back from the merge queue (your prompt says so) left its worktree:
+first run the recipe of § build in the slot of your prompt, fetching the
+lot's pushed branch and with `origin/<that branch>` in place of
+`origin/<integration>`, which would erase the lot's commits.
 
 Read `pack-<r>.md` (§ Gates, § Comply) and `review-<r>.md` handed in
 your prompt. Fix every finding that removes or corrects code, `nit`
-included, every occurrence; a red gate of the pack is fixed here; a
-comply group `fix` is paid — a comment finding by deleting the
+included, every occurrence, but those under `## For the Navigator`: their
+row of the disposition table takes the Navigator's disposition and points
+to `tests.md` § `Answers`; a red gate of the pack is fixed here and a
+comply group `fix` is paid, except in a test file (the Navigator's, under
+that same section) — a comment finding by deleting the
 comment, never by chopping its sentences — `FP` groups, only on
 lines the lot added (any other is `fix`, generated paths
 excepted), are listed for the
 shipper with the reason each. Before the commit,
 `skillead:quality-bar-review` on the fix diff alone, each finding paid
-in that commit: a fix that breeds the next finding costs a round. Any existing test you edit (a review fix
-included) gets its `Changed tests` line in the same commit, with the
-issue line or review finding that changes the behaviour it pins; no
-such line → restore the test and fix the code. A test guard `BLOCKED`
-is paid the same way: a listed line when the issue or a finding pays
-the edit, else the test restored — never a list widened to get green. A wrong sentence in a loop report (pack,
+in that commit: a fix that breeds the next finding costs a round. A test in
+the way of a fix is a dispute (§ build). A wrong sentence in a loop report (pack,
 ship, review, Breaker map) is corrected in place, without a finding. `→ issue` findings NEVER become issues: the
 loop files nothing on the forge. Small and inside a file the lot
 already touches → pay it here; otherwise ONE line under
@@ -243,8 +274,9 @@ already touches → pay it here; otherwise ONE line under
 line there, the merge feeds them to the registry. A drop carries evidence: false
 positive (the line), repo convention (the file), or remedy dearer
 than the defect (the grep or measure). Re-run the compiler loop of each
-crate or package you touched, never a test: the shipper
-does. Commit on top of the pack commit with explicit files.
+crate or package you touched. Commit on top of the pack commit with
+explicit files, then `lot_tests run` until all pass (§ build), also when
+you committed nothing.
 
 `REWORK` → your commit goes to `pack <r+1>` and a new review that
 re-judges each disposition, so a `fixed` names commit and line.

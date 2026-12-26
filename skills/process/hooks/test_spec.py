@@ -2,7 +2,8 @@
 """The loop's written contracts match the code that reads them.
 
   STATE.md     its example parses with state.py (tick, count) line for line
-  SKILL.md     every agent of § Agents is a file of agents/, with a budget
+  SKILL.md     every agent of § Agents is a file of agents/, with a budget;
+               step 3 has a row for each last line of a Builder or a Navigator
   briefs       every `FILE.md § Heading` reference names an existing heading
 """
 import re
@@ -69,6 +70,24 @@ class AgentsTable(unittest.TestCase):
             self.assertIn(name, files, f"SKILL.md names agent {name}, agents/ has no {name}.md")
         self.assertGreater(state.budget("skillead:loop-builder"), 0)
         self.assertEqual(state.budget("skillead:loop-builder"), state.budget("loop-builder"))
+
+
+class StepTable(unittest.TestCase):
+    def test_every_last_line_of_a_turn_has_its_next_step(self):
+        text = L.read_text(SKILL / "SKILL.md")
+        table = text[text.index("| Agent, phase | Result | Next |"):].split("\n\n")[0]
+        rows, agent = [], ""
+        for line in table.splitlines()[2:]:
+            cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+            agent = cells[0] or agent
+            rows.append((agent, cells[1]))
+        for name in ("loop-builder", "loop-navigator"):
+            last_lines = L.read_text(PLUGIN / "agents" / f"{name}.md").split("End with ONE line: ")[1]
+            verdicts = re.findall(r"`([A-Z-]+) [^`]*<[^`]*>`", last_lines)
+            self.assertIn("FAILED", verdicts, name)
+            for verdict in verdicts:
+                self.assertTrue(any(name in agent and re.search(rf"\b{verdict}\b", result) for agent, result in rows),
+                                f"SKILL.md step 3 has no row for {verdict} of {name}")
 
 
 class SectionReferences(unittest.TestCase):

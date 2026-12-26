@@ -45,6 +45,10 @@ never a line count or a ratio. Write it and only then open
 `diff.patch`. A `Necessary` written after the diff is a failed
 pass.
 
+Read `tests.md` when the pack holds it: each reason a test passed before
+the code or did not run, and each deviation of the Navigator, is judged
+against the issue and the contract. One that does not hold is a finding.
+
 ## Step 2 — Findings
 
 Every shape of the diff absent from `Necessary` is a finding
@@ -88,6 +92,11 @@ with the issue line or repo symbol it rests on, tagged
 - **Comment noise** — comments restating the code; remedy: delete.
 - **Scope creep** — behaviour the issue didn't ask; remedy: remove.
 - **Debt** — the next MR cannot build on this cleanly.
+
+A finding whose remedy adds, changes or removes a test goes under
+`## For the Navigator`, tagged like the others: only the Navigator
+changes a test. Copy there, every round and as `nit`, each red gate and
+comply group `fix` of the pack that sits in a test file.
 
 A remedy that would ADD behaviour or scope is tagged `unpaid` and
 never asks for code in this MR — and never becomes an issue either:
