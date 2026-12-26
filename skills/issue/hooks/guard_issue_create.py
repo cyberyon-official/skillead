@@ -7,7 +7,7 @@ The repos are the arguments plus the plugin option `guarded_repos`
 passes. Matchers: Bash, and any MCP tool whose name ends in create_issue.
 
 An issue creation is any of, wherever the command nests it (see
-loop-issues/hooks/_shell.py):
+process/hooks/_shell.py):
   gh issue create | glab issue create|new
   gh api | glab api on an issues endpoint with a write method
     (-X/--method POST, or a field/input flag, which implies POST)
@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "loop-issues" / "hooks"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "process" / "hooks"))
 import _shell  # noqa: E402  (the plugin's one shell parser)
 
 WRITE_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}

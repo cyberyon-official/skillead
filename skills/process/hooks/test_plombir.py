@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plombir issues, against a fake instance: python3 skills/loop-issues/hooks/test_plombir.py"""
+"""Plombir issues, against a fake instance: python3 skills/process/hooks/test_plombir.py"""
 import json
 import socketserver
 import subprocess

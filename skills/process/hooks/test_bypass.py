@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bypass corpora for the guard hooks: python3 skills/loop-issues/hooks/test_bypass.py
+"""Bypass corpora for the guard hooks: python3 skills/process/hooks/test_bypass.py
 
 Each corpus pairs commands that must be refused (a way around the guard)
 with look-alikes that must pass (no false positive). A new bypass found in

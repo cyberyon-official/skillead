@@ -36,7 +36,7 @@ On GitHub Copilot CLI only:
 - when the session has no GitLab MCP server, run the GitLab actions
   above with the `glab` CLI;
 - `skillead plombir` is
-  `python3 <this file's folder>/../loop-issues/hooks/plombir.py`
+  `python3 <this file's folder>/../process/hooks/plombir.py`
   (`python` or `py -3` on Windows).
 
 ## Forge phase

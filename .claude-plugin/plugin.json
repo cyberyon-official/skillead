@@ -1,8 +1,8 @@
 {
   "name": "skillead",
   "displayName": "skillead",
-  "version": "0.12.0",
-  "description": "From a loose need to a merged change: /issue writes minimal, need-only issues; /loop-issues implements them autonomously with a reviewed contract, diff review, an integration branch, QA and one MR to the default branch.",
+  "version": "0.13.0",
+  "description": "From a loose need to a merged change: /issue writes minimal, need-only issues; /skillead:process implements them autonomously with a reviewed contract, diff review, an integration branch, QA and one MR to the default branch.",
   "author": {
     "name": "Guillaume Chauvet",
     "email": "contact@cyberyon.pro",

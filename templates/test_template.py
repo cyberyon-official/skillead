@@ -43,7 +43,9 @@ class Template(unittest.TestCase):
             leftovers = [p for p in target.rglob("*") if p.is_file() and ".git" not in p.parts
                          and "{{" in p.read_text(encoding="utf-8", errors="ignore")]
             self.assertEqual(leftovers, [], "placeholders left")
-            self.assertIn("loop-issues: automerge", (target / "CLAUDE.md").read_text(encoding="utf-8"))
+            instructions = (target / "CLAUDE.md").read_text(encoding="utf-8")
+            self.assertIn("loop-issues: automerge", instructions)
+            self.assertIn("`/skillead:process`", instructions)
             self.assertEqual((target / ".github").exists(), forge == "github")
             self.assertEqual((target / ".gitlab-ci.yml").exists(), forge == "gitlab")
             ci, setting = {"github": (".github/workflows/ci.yml", "fetch-depth: 0"),

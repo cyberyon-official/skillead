@@ -1,6 +1,6 @@
 # Guide: toolchain
 
-Read by every `/loop-issues` agent (key `toolchain_notes` of
+Read by every `/skillead:process` agent (key `toolchain_notes` of
 `.claude/loop-issues.json`). Fill it in for the project's stack.
 
 - **Verification commands are the ones in `ci/gates.json`.** An agent never composes its own variant. Check: review.

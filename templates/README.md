@@ -1,7 +1,7 @@
 # Project template
 
 The starting structure for any project driven by `/skillead:issue` and
-`/skillead:loop-issues`, whatever the stack: the project brings its commands; the
+`/skillead:process`, whatever the stack: the project brings its commands; the
 template brings one place for each rule and the guards that hold them.
 
 ```sh
@@ -23,7 +23,7 @@ choose, then fills the gate for the stack.
 | `docs/review-checklist.md` | Numbered findings, stable numbers | reviewer |
 | `docs/testing.md`, `docs/tests-e2e.md` | Test rules; one e2e test per visible behaviour | builder, contract |
 | `.claude/skills/verify/SKILL.md` | Launch pack: gates, per-slot values, QA stack | orchestrator, shipper, `qa` |
-| `.claude/loop-issues.json` | Hook profile | `/loop-issues` hooks |
+| `.claude/loop-issues.json` | Hook profile | `/skillead:process` hooks |
 | `ci/gates.json` + `ci/check.py` | Merge gate: the stack's steps, then the guards | humans, CI, the loop's closing |
 | `ci/guards/` | Architecture tests on the repo itself | `ci/check.py` |
 

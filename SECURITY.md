@@ -39,7 +39,7 @@ these hooks alone.
 ## How commands are read
 
 The command-parsing hooks never match patterns against raw text alone.
-`skills/loop-issues/hooks/_shell.py` reads the command the way a shell
+`skills/process/hooks/_shell.py` reads the command the way a shell
 would, without running anything, and returns every simple command the text
 would execute, including commands nested in:
 
@@ -58,7 +58,7 @@ written to the shell, and a commit message or a grep pattern that merely
 after NFKC normalisation, with invisible characters removed and whitespace
 collapsed.
 
-`skills/loop-issues/hooks/test_bypass.py` holds the bypass corpora — each
+`skills/process/hooks/test_bypass.py` holds the bypass corpora — each
 way around a guard as a test that must be refused, next to look-alikes that
 must pass — and a fuzz test that the parser never raises.
 
@@ -90,14 +90,14 @@ stay out of reach by design:
   text (`Get-Content`, `Select-String`, …) from the test guard only when
   the whole command is made of them. `sed -n`, `cmp`, `file` and
   `python -m py_compile` on a file named like a test command pass only in
-  the Git Bash form of `skills/loop-issues/RENDEZVOUS.md`; plain PowerShell
+  the Git Bash form of `skills/process/RENDEZVOUS.md`; plain PowerShell
   stays refused. Other PowerShell forms can hide a
   command, for example: `try { … }`, `Start-Process`, `[string]$x = …`, a
   setting given through `$env:` (`GH_REPO`, `HUSKY`, `SKIP`), a backtick
   escape inside double quotes (``"a`nb"``).
 - **Plain PowerShell gets no slot env.** `slot env` writes Bash: on
   Windows, Copilot's commands get the slot's environment only in the Git
-  Bash form of `skills/loop-issues/RENDEZVOUS.md`. Any other command runs
+  Bash form of `skills/process/RENDEZVOUS.md`. Any other command runs
   on the default database and port.
 
 ## Failure behaviour

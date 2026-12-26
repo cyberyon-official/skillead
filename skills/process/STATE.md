@@ -1,7 +1,7 @@
 # state.md — the loop's memory
 
 `<report-root>/state.md` is the only state a loop keeps between turns,
-compactions and sessions: `/skillead:loop-issues` in a fresh session resumes
+compactions and sessions: `/skillead:process` in a fresh session resumes
 from it. This file is its one grammar. SKILL.md and RENDEZVOUS.md say *when*
 a line is written; the hooks (`skillead state …`) parse it; neither restates
 the syntax below. `test_spec.py` checks the example against the parser.

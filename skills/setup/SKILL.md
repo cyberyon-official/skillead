@@ -35,7 +35,7 @@ completes the parts it names:
   answer: leave those as they are and go on with the workflow.
 - **`skillead new_project`, `skillead plombir`** — not on the `PATH` there:
   run `python3 <this skill's folder>/new_project.py` and
-  `python3 <this skill's folder>/../loop-issues/hooks/plombir.py` instead
+  `python3 <this skill's folder>/../process/hooks/plombir.py` instead
   (`python` or `py -3` on Windows), with the same arguments.
 
 ## 1. Gather the facts
@@ -81,7 +81,7 @@ and show where it came from:
    |---|---|
    | `ci/check.py`, the template's own files in `ci/guards/`, `docs/adr/0000-template.md` | Show every line the template's version adds, changes or removes, and propose that version. |
    | `ci/gates.json`, `CONTEXT.md`, `PRODUCT.md`, `DESIGN.md`, `README.md`, `.claude/loop-issues.json`, numbered ADRs from `0001` on | Say that they differ and are the project's. Propose nothing here; on a first setup only, "Fill the gate for the stack" may propose to fill `ci/gates.json` and `.claude/loop-issues.json`. |
-   | Any other | Show the missing, changed and extra parts, and propose an edit that keeps the project's own text, ADR index rows included, unless the user asks to remove it. Never add a pointer to an absent file. `CLAUDE.md` is merged, never replaced. |
+   | Any other | Show the missing, changed and extra parts, and propose an edit that keeps the project's own text, ADR index rows included, unless the user asks to remove it. A skillead command that the template names differently is not the project's own text: propose the template's. Never add a pointer to an absent file. `CLAUDE.md` is merged, never replaced. |
 
 ## 3. Fill the gate for the stack
 

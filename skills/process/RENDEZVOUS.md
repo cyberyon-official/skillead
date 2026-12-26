@@ -125,7 +125,7 @@ After every spawn, and at every notification, rewrite
 `<report-root>/state.md` in the grammar of STATE.md — its only
 definition. A compaction, or a fire answered
 `Prompt is too long`, means the session is spent: the user's next
-`/loop-issues` in a fresh session resumes from `state.md`, so it is
+`/skillead:process` in a fresh session resumes from `state.md`, so it is
 always current; a session that goes on anyway re-reads it before any
 spawn. A usage-limit stop is resumed the same way.
 

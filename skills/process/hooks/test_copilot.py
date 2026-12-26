@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The shared guards on GitHub Copilot CLI: python3 skills/loop-issues/hooks/test_copilot.py"""
+"""The shared guards on GitHub Copilot CLI: python3 skills/process/hooks/test_copilot.py"""
 import json
 import os
 import shutil

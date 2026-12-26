@@ -21,7 +21,7 @@ the token goes.
 - A project is on Plombir when its remote's host is the declared address's
   host. This rule comes before the one that reads `gitlab` in a host name;
   `github.com` and `gitlab.com` never reach it.
-- `skills/loop-issues/hooks/plombir.py` is the one place that reads the
+- `skills/process/hooks/plombir.py` is the one place that reads the
   declaration and calls the instance, through its REST API. The token goes
   to the declared address only: no redirect is followed, no proxy is used.
 

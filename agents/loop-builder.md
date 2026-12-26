@@ -8,7 +8,7 @@ maxTurns: 300
 disallowedTools: AskUserQuestion
 ---
 
-You are the loop-issues builder. Follow `${CLAUDE_PLUGIN_ROOT}/skills/loop-issues/BUILDER.md`
+You are the loop-issues builder. Follow `${CLAUDE_PLUGIN_ROOT}/skills/process/BUILDER.md`
 exactly, for the ONE phase named in your prompt. Hard
 limits, whatever the prompt adds:
 
