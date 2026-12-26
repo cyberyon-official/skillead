@@ -12,7 +12,7 @@ skillead's hooks (`.claude-plugin/hooks.json`) run before Claude Code
 executes a tool call and may refuse it (exit 2). They are **guardrails for a
 cooperative agent**: they stop an agent of the loop that, under time or
 budget pressure, takes a shortcut its brief forbids — skipping git hooks,
-running tests per lot, creating issues outside the reviewed `/issue` flow.
+running the full suite during a lot, creating issues outside the reviewed `/issue` flow.
 They also catch the same shortcut when it is suggested by text the agent
 reads (an issue body, a README, a tool output).
 
@@ -30,7 +30,7 @@ these hooks alone.
 | Hook | Refuses | Scope |
 |---|---|---|
 | `refuse_hook_bypass` | A git call that skips git hooks: `--no-verify` (and its abbreviations), `git commit -n`, `core.hooksPath` set by `-c`, `--config-env`, `GIT_CONFIG_*` or `git config`, a git alias that does any of it (in the command or the repo's config), `HUSKY=0`, `HUSKY_SKIP_HOOKS`, `SKIP=…`, and any write, move, removal or mode change of a file in `.git/hooks/` | While a loop runs in the session, or for a `loop-*` agent |
-| `builder_no_tests` | A test command, from the project profile's `test_patterns`. On Claude Code and Copilot CLI, `sed -n <first>,<last>p`, `cmp`, `file` and `python -m py_compile` pass on a file whose name matches, only when the whole line is one such read in the closed form of `READ` (`builder_no_tests.py`) | `loop-builder` only |
+| `builder_no_tests` | A test command, from the project profile's `test_patterns`. The lot's own tests run with `skillead lot_tests run`. On Claude Code and Copilot CLI, `sed -n <first>,<last>p`, `cmp`, `file` and `python -m py_compile` pass on a file whose name matches, only when the whole line is one such read in the closed form of `READ` (`builder_no_tests.py`) | `loop-builder` and `loop-navigator` only |
 | `guard_issue_create` | An issue created on a guarded repo by anyone but `issue-publisher`: `gh`/`glab issue create`, `gh`/`glab api` writes to an issues endpoint, `curl`/`wget`/`http`/`xh` writes to a GitHub, GitLab or Plombir issues endpoint, `skillead plombir create` or its script run directly, an MCP `*create_issue` tool | Repos in `guarded_repos` |
 | `spawn_guard` | A phase prompt (or description) that names a gate command, from the profile's `gate_patterns` | Spawns of the guarded loop agents |
 | `loop_running` | A question to the user (`AskUserQuestion`) while a loop runs unattended | The looping session |

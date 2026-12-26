@@ -182,7 +182,7 @@ every push:
 | Skill | What it does |
 |---|---|
 | `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
-| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, build, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Shows the agent time each issue took, per role, pauses included. Never starts an issue with a label starting with `blocked`, even one you name. |
+| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, even one you name. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |
@@ -192,7 +192,7 @@ every push:
 | `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
 | `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run Claude Code's hooks there |
 | `skills/<name>/` | The skills; `skills/process/hooks/` holds the hook scripts |
-| `agents/` | The ten pinned agents, invoked as `skillead:<name>` |
+| `agents/` | The eleven pinned agents, invoked as `skillead:<name>` |
 | `bin/skillead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillead state tick <state.md>`) |
 
 `CONTEXT.md` defines the vocabulary the skills share (roles, contract, gates).
@@ -247,14 +247,14 @@ phpunit, mix and swift.
 
 | Key | Read by | Meaning |
 |---|---|---|
-| `test_patterns` | `builder_no_tests.py` | Regexes of the test commands a builder may not run. On Claude Code and Copilot CLI, `sed -n <first>,<last>p`, `cmp`, `file` and `python -m py_compile` pass on a file whose name matches, when the line holds nothing else; `cd <folder> &&` before, and `2>&1` or a <code>&#124; head -&lt;n&gt;</code> or <code>&#124; tail -&lt;n&gt;</code> after, are accepted. In a path, the guard accepts the letters `a` to `z` in either case, digits, `_`, `.`, `/`, `+`, `-`, `@`, `~` and a drive such as `D:` at the start. A path with single spaces between its words goes in quotes. No word of a path starts with `-`, `@` or `~`: write `./-x` or `./@x`. A read with any other path stays refused. |
+| `test_patterns` | `builder_no_tests.py` | Regexes of the test commands the Builder and the Navigator may not run: during a lot, they run only its own tests, with `skillead lot_tests run`. On Claude Code and Copilot CLI, `sed -n <first>,<last>p`, `cmp`, `file` and `python -m py_compile` pass on a file whose name matches, when the line holds nothing else; `cd <folder> &&` before, and `2>&1` or a <code>&#124; head -&lt;n&gt;</code> or <code>&#124; tail -&lt;n&gt;</code> after, are accepted. In a path, the guard accepts the letters `a` to `z` in either case, digits, `_`, `.`, `/`, `+`, `-`, `@`, `~` and a drive such as `D:` at the start. A path with single spaces between its words goes in quotes. No word of a path starts with `-`, `@` or `~`: write `./-x` or `./@x`. A read with any other path stays refused. |
 | `test_allowed`, `test_allowed_hint` | `builder_no_tests.py` | Replays allowed anyway (named group `keep` is preserved). |
 | `gate_patterns` | `spawn_guard.py` | Regexes of the gates a phase prompt may not name. |
 | `guarded_agents` | `spawn_guard.py` | Agent types the spawn guard applies to. |
 | `frontend` | `check.py contract` | Regex of frontend paths: a front lot owes an e2e test per need. `LOOP_FRONTEND` overrides. |
 | `generated` | `check.py overlap` | Regex of generated paths, which never hold a lot. `LOOP_GENERATED` overrides. |
 | `toolchain_notes` | orchestrator, every agent | A markdown file of the repo with the toolchain's rules (build cache, artefact repair, banned commands). |
-| `models` | `process`, on Claude Code | The model of each loop role you name, for example <code>"models": {"Reviewer": "sonnet"}</code>. Models: `haiku`, `sonnet`, `opus`, `fable`. Roles: the agents the loop spawns except the Publisher, named as in [CONTEXT.md](CONTEXT.md); the Breakers follow the QA executor. A role you leave out keeps its default. The file is shared, so this decides what each user of the project spends. A choice can go below the role's default tier. If Claude Code replaces a declared model without reporting it, the loop cannot show it. |
+| `models` | `process`, on Claude Code | The model of each loop role you name, for example <code>"models": {"Reviewer": "sonnet"}</code>. Models: `haiku`, `sonnet`, `opus`, `fable`. Roles: the agents the loop spawns except the Publisher, named as in [CONTEXT.md](CONTEXT.md); the Breakers follow the QA executor. Driver is the Builder under another name: a model declared for either one applies to every Builder turn, and two different models stop the loop at start. A role you leave out keeps its default. The file is shared, so this decides what each user of the project spends. A choice can go below the role's default tier. If Claude Code replaces a declared model without reporting it, the loop cannot show it. |
 
 A `<key>_extra` key appends to the default list instead of replacing it.
 Examples: `skills/process/profiles/generic.json` and

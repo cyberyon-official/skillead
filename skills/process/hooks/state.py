@@ -19,6 +19,7 @@ import os
 import re
 import sys
 from datetime import timedelta
+from itertools import combinations
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -32,6 +33,9 @@ SLOT = re.compile(r"^(?:slot [0-9]+|queued): (?P<issue>#\S+) (?:!\S+ \S+ )?(?P<p
                   r"(?:[a-z0-9-]+:)?(?P<agent>loop-[a-z-]+) since (?P<since>\S+)(?: until (?P<until>\S+))?"
                   rf" — (?P<report>.+?)(?: {TURTLE} .*)?$")
 RUN = re.compile(r"^- (?P<role>.+?), (?P<phase>.+): (?P<since>\S+) → (?P<until>.+)$")  # a line of times.md
+PAIRING = ("Pairing: the Navigator's turns, plus the Builder's turns after a dispute, already in the agent time. "
+           "An estimate, neither a minimum nor a maximum: the Builder's test runs in its normal turns are not counted, "
+           "its turns after a dispute include normal coding, and the test writing saved elsewhere is not deducted.")
 FLOOR = (5, 2)  # the oldest Claude model version the loop runs on
 TIERS = ("sonnet", "opus", "fable")  # ranked, lowest first
 MODELS = ("haiku", *TIERS)  # what a project may declare for a role
@@ -63,32 +67,48 @@ def record(state_lines):
         L.write_text(times, "".join(entry + "\n" for entry in entries))
 
 
+def run_duration(run):
+    """A run's duration; None when a time is missing or wrong."""
+    try:
+        duration = L.parse_iso(run["until"]) - L.parse_iso(run["since"])
+    except L.Fail:
+        return None
+    return duration if duration >= timedelta() else None
+
+
+def summed(durations, missing=False):
+    known = [duration for duration in durations if duration is not None]
+    shown = [str(sum(known, timedelta()))] if known else []
+    if missing or len(known) < len(durations):
+        shown.append("incomplete")
+    return ", ".join(shown) or "none"
+
+
 def show_times(report_dir):
-    """Prints a lot's agent time, total then per role, from its times.md."""
+    """Prints a lot's agent time, total, per role and in pairing, then its tests that did not run."""
     times = Path(report_dir) / "times.md"
     runs = [m for m in map(RUN.match, L.lines(times)) if m] if times.is_file() else []
-    measured, incomplete = {}, set()  # role → durations; roles with a run that has none
+    measured, pairing = {}, []  # role → durations; durations of the pairing turns
     for run in runs:
-        durations = measured.setdefault(run["role"], [])
-        try:
-            duration = L.parse_iso(run["until"]) - L.parse_iso(run["since"])
-        except L.Fail:
-            incomplete.add(run["role"])
-            continue
-        if duration < timedelta():
-            incomplete.add(run["role"])
-        else:
-            durations.append(duration)
+        duration = run_duration(run)
+        measured.setdefault(run["role"], []).append(duration)
+        if run["role"] == "Navigator" or run["role"] == "Builder" and run["phase"].endswith("-disputed"):
+            pairing.append(duration)
     starts_at_contract = bool(runs) and (runs[0]["role"], runs[0]["phase"]) == ("Builder", "contract")
     every = [duration for durations in measured.values() for duration in durations]
-    total = str(sum(every, timedelta())) if every else "incomplete"
-    partial = "" if starts_at_contract and not incomplete else " (partial)"
+    known = [duration for duration in every if duration is not None]
+    total = str(sum(known, timedelta())) if known else "incomplete"
+    partial = "" if starts_at_contract and len(known) == len(every) else " (partial)"
     print(f"{Path(report_dir).name}: agent time {total}{partial}, pauses included")
     for role, durations in measured.items():
-        shown = [str(sum(durations, timedelta()))] if durations else []
-        print(f"- {role}: {', '.join(shown + ['incomplete'] * (role in incomplete))}")
+        print(f"- {role}: {summed(durations)}")
     if not starts_at_contract:
         print("- Earlier phases: incomplete")
+    print(f"- Pairing, estimate: {summed(pairing, missing=not starts_at_contract)}")
+    tests = Path(report_dir) / "tests.md"
+    for line in L.section(L.read_text(tests), "Not run") if tests.is_file() else []:
+        if line.strip():
+            print(f"- Not run during the lot: {line.strip().removeprefix('- ')}")
 
 
 def tick(state):
@@ -163,10 +183,14 @@ def roles():
               "set your own with `/subagents`.")
         return
     agents = "\n".join(L.section(L.read_text(L.SKILL_DIR / "SKILL.md"), "Agents"))
-    defaults = dict(re.findall(r"^\| ([^|(]+?)(?: \([^|]*\))? \| `skillead:[^`]+` \| ([a-z]+) · ", agents, re.M))
+    rows = re.findall(r"^\| ([^|(]+?)(?: \([^|]*\))? \| `skillead:([^`]+)` \| ([a-z]+) · ", agents, re.M)
+    defaults = {role: tier for role, _, tier in rows}
     if isinstance(declared, dict):
         faults = [f"unknown role {role!r}" for role in declared if role not in defaults]
         faults += [f"unknown model {name!r} for {role!r}" for role, name in declared.items() if name not in MODELS]
+        faults += [f"{one} and {other} are one agent: declare one model for both"
+                   for (one, agent, _), (other, same, _) in combinations(rows, 2)
+                   if agent == same and one in declared and other in declared and declared[one] != declared[other]]
     else:
         faults = [f"{declared!r} is not an object of role to model"]
     if faults:
@@ -212,6 +236,8 @@ def count(state, *report_dirs):
     print(f"Counter: {finished} / {m.group(1)} lots (+{m.group(2)} added)")
     for report_dir in report_dirs:
         show_times(report_dir)
+    if report_dirs:
+        print(PAIRING)
 
 
 def registered(reg_lines, key):

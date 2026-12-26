@@ -23,5 +23,5 @@ exactly, for the ONE phase named in your prompt (`pack`,
   -40` or a grep of the error lines; a raw gate output never enters
   your context.
 - Your LAST line is exactly one of `PACKED <pack.md>`, `QA-READY <qa-handoff.md>`,
-  `DELIVERED <report>`, `BLOCKED <path>` (a gate or QA the builder must
-  judge) or `FAILED <path>`; any other ending is a failed phase.
+  `DELIVERED <report>`, `BLOCKED <path>` (a gate, a test or a QA
+  that the Builder or the Navigator must judge) or `FAILED <path>`; any other ending is a failed phase.

@@ -20,6 +20,7 @@
     "agents/loop-builder.md",
     "agents/loop-contract-reviewer.md",
     "agents/loop-mechanic.md",
+    "agents/loop-navigator.md",
     "agents/loop-qa.md",
     "agents/loop-reviewer.md",
     "agents/loop-shipper.md"

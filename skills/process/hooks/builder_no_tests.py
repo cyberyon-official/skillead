@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""PreToolUse hook (Bash): no test run per lot by a loop-builder.
+"""PreToolUse hook (Bash): a loop-builder or a loop-navigator runs only the lot's own tests.
 
 A plugin agent cannot carry its own hooks, so this runs on every Bash call
-and acts only when the hook input names a loop-builder as `agent_type`.
+and acts only when the hook input names one of them as `agent_type`.
 
 Matches the raw command, quoted strings included (`bash -c "…"`). The test
 commands come from the project profile (`test_patterns`); `test_allowed`
@@ -37,7 +37,7 @@ READ = re.compile(
 
 def main(argv):
     data = L.hook_input()
-    if L.bare_agent(data.get("agent_type")) != "loop-builder":
+    if L.bare_agent(data.get("agent_type")) not in ("loop-builder", "loop-navigator"):
         return 0
     command = str(L.tool_input(data).get("command") or "")
     if READ.fullmatch(command.strip()):  # the whole line, before any replay is removed
@@ -54,9 +54,9 @@ def main(argv):
         return 0
     hint = profile.get("test_allowed_hint") or ""
     raise L.Refuse(
-        "Refused: no test per lot: the merge queue and the closing run them"
-        + (f"; only the guard the queue returned may be replayed: {hint}" if hint else "")
-        + "; a test the contract requires to run once goes to a loop-mechanic task.")
+        "Refused: during a lot, only its own tests run, with `skillead lot_tests run <contract.md>`; "
+        "the merge queue and the closing run the others"
+        + (f"; only the guard the queue returned may be replayed: {hint}" if hint else "") + ".")
 
 
 if __name__ == "__main__":

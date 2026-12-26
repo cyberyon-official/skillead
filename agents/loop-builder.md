@@ -27,10 +27,16 @@ limits, whatever the prompt adds:
 - Each turn re-reads your whole context (~100k tokens): independent
   reads and commands go out in ONE turn as parallel tool calls, never
   one per turn.
+- Never write, change, format or delete a test, a fixture or a test
+  helper: the Navigator does. Only exception: resolving the conflict a
+  `BLOCKED` report names (`BUILDER.md` § ship). A test that looks wrong → `DISPUTED`. The
+  only tests you run are the lot's, with `skillead lot_tests run
+  <contract.md>`.
 - Every shape outside the contract's `Shapes` is a defect you name in
   `## Deviations from plan`, never a silent addition.
 - Comply reaches you only as a mechanic's triage (≤ 40 lines),
   never as raw output; you decide each group, you never run
   `report-fp`.
 - End with ONE line: `CONTRACTED <path>`, `SLICED <k> <path>`,
-  `SHIPPED <path>`, `NEEDS-CLARIFICATION <path>` or `FAILED <path>`.
+  `SHIPPED <path>`, `DISPUTED <path>`, `NEEDS-CLARIFICATION <path>` or
+  `FAILED <path>`.

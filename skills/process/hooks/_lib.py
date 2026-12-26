@@ -239,7 +239,7 @@ DEFAULT_PROFILE = {
     "test_patterns": DEFAULT_TEST_PATTERNS,
     "test_allowed": [],
     "gate_patterns": DEFAULT_GATE_PATTERNS,
-    "guarded_agents": ["loop-builder", "loop-shipper", "loop-reviewer", "loop-contract-reviewer"],
+    "guarded_agents": ["loop-builder", "loop-navigator", "loop-shipper", "loop-reviewer", "loop-contract-reviewer"],
     "frontend": "",
     "generated": "",
 }

@@ -70,6 +70,14 @@ class Roles(HookCase):
             self.assertIn("correct this file", self.reason)
             self.assertEqual(self.out, "")
 
+    def test_one_agent_never_gets_two_models(self):
+        self.start("deny", {"models": {"Driver": "sonnet", "Builder": "opus"}})
+        self.assertIn("Builder and Driver are one agent: declare one model for both", self.reason)
+        self.assertEqual(self.out, "")
+        for models in ({"Builder": "sonnet", "Driver": "sonnet"}, {"Driver": "sonnet"}):
+            self.start("pass", {"models": models})
+            self.assertEqual(self.out.splitlines(), [f"{role}: declared sonnet, default opus" for role in models])
+
     def test_a_forced_model_is_announced(self):
         listed = "Reviewer: declared haiku, default opus"
         notice = ("The declaration has no effect: CLAUDE_CODE_SUBAGENT_MODEL_FORCE runs every subagent on one model. "

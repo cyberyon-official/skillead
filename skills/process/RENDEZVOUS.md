@@ -85,10 +85,10 @@ The notification wakes the parent; the `.done` carries the verdict.
   you ⇒ it finished without its verdict. SendMessage it that
   notification's one line + `resume`, once per notification.
 - A notification that reports the agent's turn limit (`maxTurns`:
-  250, 300 for `skillead:loop-builder`) ⇒ `BLOCKED` with the reason « turn
+  250, 300 for `skillead:loop-builder` and `skillead:loop-navigator`) ⇒ `BLOCKED` with the reason « turn
   ceiling », handled as that phase's `BLOCKED` (SKILL.md step 3; a
   phase without one → step 5), never resumed.
-- A builder's or shipper's notification without its `.done` ⇒ stalled.
+- A builder's, navigator's or shipper's notification without its `.done` ⇒ stalled.
   SendMessage `resume: finish #<n> — <what its last line promised>`.
   Third stall on one issue ⇒ step 5.
 
@@ -102,15 +102,15 @@ with this prompt:
 > that does not ask to continue (an interruption, a stop; a message
 > that set `mode:`, SKILL.md § Rules, is none) → CronDelete
 > this job, run `skillead loop_running
-> stop`, reply ⏹ + the times so far of the lots in flight (SKILL.md
-> § Rules, last bullet) + `💡 /reflect — mine this run`. Else run
+> stop`, reply ⏹ + what the last bullet of SKILL.md § Rules asks of a
+> run without a closing + `💡 /reflect — mine this run`. Else run
 > `skillead state tick <state.md>`:
 > `paused until …` → reply ⏸ alone; `drained` → the drained stop
 > (SKILL.md § The loop); `draining` → all below but step 1. Else ListAgents:
-> a builder or reviewer of this loop running → reply ⏳ — but a
+> a builder, navigator or reviewer of this loop running → reply ⏳ — but a
 > second consecutive ⏳ with no new side effect from it (commit, push,
 > report file, forge note) → it stalled: § Fall-through. Else a
-> builder finished without its `.done` (not at its turn ceiling) → resume it (RENDEZVOUS.md § Fall-through). Else run the
+> builder or navigator finished without its `.done` (not at its turn ceiling) → resume it (RENDEZVOUS.md § Fall-through). Else run the
 > loop from step 1 — past a pause, the lots of `state.md` at their
 > phase first; step 4 first when a report awaits verification,
 > a `held: contract` spawn of `state.md` first of all (SKILL.md § The loop).

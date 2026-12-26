@@ -17,7 +17,7 @@ from test_hooks import HAS_SHELL, ISSUE_GUARD, HookCase, git  # noqa: E402
 COPILOT_GUARD = HOOKS.parents[2] / ".github" / "plugin" / "guard.py"
 GUARDED = {"CLAUDE_PLUGIN_OPTION_GUARDED_REPOS": "g/p"}
 TEMPLATE_PROFILE = HOOKS.parents[2] / "templates" / "project" / ".claude" / "loop-issues.json"
-BUILDER = "skillead:loop-builder"
+BUILDER, NAVIGATOR = "skillead:loop-builder", "skillead:loop-navigator"
 
 
 def git_bash(body, opening="$env:SH = @'", variable="SH"):
@@ -116,6 +116,7 @@ class CopilotGuard(HookCase):
         question = {"question": "Which one?", "choices": ["a", "b"]}
         gate = {"name": "n", "description": "build", "prompt": "run python ci/check.py"}
         clean = {"name": "n", "description": "build", "prompt": "Issue 12, slot 1."}
+        lot_tests = {"command": "skillead lot_tests run /r/issue-12/contract.md"}
         mechanic, helper = "skillead:loop-mechanic", "general-purpose"
         # (expected, loop running, caller, tool, tool input, spawned role, shared script)
         actions = [
@@ -126,6 +127,10 @@ class CopilotGuard(HookCase):
             ("pass", False, helper, "Bash", bypass, None, "refuse_hook_bypass"),
             ("deny", True, BUILDER, "Bash", tests, None, "builder_no_tests"),
             ("pass", True, mechanic, "Bash", tests, None, "builder_no_tests"),
+            ("deny", True, NAVIGATOR, "Bash", tests, None, "builder_no_tests"),
+            ("pass", True, NAVIGATOR, "Bash", lot_tests, None, "builder_no_tests"),
+            ("pass", True, BUILDER, "Bash", lot_tests, None, "builder_no_tests"),
+            ("deny", True, None, "Agent", gate, NAVIGATOR, "spawn_guard"),
             ("deny", True, None, "Agent", gate, BUILDER, "spawn_guard"),
             ("pass", True, None, "Agent", clean, BUILDER, "spawn_guard"),
             ("deny", True, None, "AskUserQuestion", question, None, "loop_running"),
