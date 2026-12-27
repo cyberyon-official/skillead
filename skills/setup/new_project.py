@@ -16,16 +16,47 @@ Stack-agnostic: fill ci/gates.json, docs/agents/toolchain.md and
 written and what is already there, and changes nothing.
 """
 import argparse
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 sys.dont_write_bytecode = True
 TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "project"
 WEB_PROFILE = Path(__file__).resolve().parents[1] / "process" / "profiles" / "generic.json"
 FORGE_CI = {"github": ".github/workflows/ci.yml", "gitlab": ".gitlab-ci.yml", "plombir": ".plombir-git-ci.yml"}
+MANIFEST = TEMPLATE.parents[1] / ".claude-plugin" / "plugin.json"
+PROJECT_OWNED = {"ci/gates.json", "CONTEXT.md", "PRODUCT.md", "DESIGN.md", "README.md", ".claude/loop-issues.json"}
+
+
+def template_paths() -> list[str]:
+    # Sorted as strings: `Path` objects ignore case on Windows only.
+    return sorted(src.relative_to(TEMPLATE).as_posix() for src in TEMPLATE.rglob("*")
+                  if not src.is_dir() and "__pycache__" not in src.parts)
+
+
+def installed_reference(forge: Optional[str]) -> str:
+    """The installed version, with a digest of what setup proposes to a project on `forge`."""
+    digest = hashlib.sha256()
+    for relative in template_paths():
+        if relative in FORGE_CI.values() and relative != FORGE_CI.get(forge):
+            continue
+        if re.match(r"docs/adr/(?!0000)[0-9]{4}-", relative):
+            continue
+        text = "" if relative in PROJECT_OWNED else (TEMPLATE / relative).read_text(encoding="utf-8")
+        digest.update(f"{relative}\0{text}\0".encode("utf-8"))
+    version = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
+    return f"- Set up with skillead {version} ({digest.hexdigest()[:8]})."
+
+
+def reference(text: str) -> Optional[tuple]:
+    """((major, minor, patch), digest) of the first readable reference in `text`."""
+    found = re.search(r"(?m)^- Set up with skillead ([0-9]+)\.([0-9]+)\.([0-9]+) \(([0-9a-f]{8})\)\.$", text)
+    return (tuple(int(number) for number in found.groups()[:3]), found[4]) if found else None
 
 
 def render(text, values):
@@ -40,8 +71,7 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    paths = [src.relative_to(TEMPLATE).as_posix() for src in sorted(TEMPLATE.rglob("*"))
-             if not src.is_dir() and "__pycache__" not in src.parts]
+    paths = template_paths()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dir")
     ap.add_argument("--name")
@@ -74,6 +104,21 @@ def main(argv=None):
         except UnicodeDecodeError:
             sys.exit(f"{TEMPLATE / relative}: not a UTF-8 text, so it cannot be a template. Nothing was written."
                      " Delete this file if it is a stray one, else reinstall the plugin; then run again.")
+
+    installed = installed_reference(a.forge)
+    values["REFERENCE"] = installed
+    instructions = target / "CLAUDE.md"
+    offered = False
+    if instructions.is_file():
+        current = reference(instructions.read_text(encoding="utf-8", errors="replace"))
+        ours = reference(installed)
+        if current and current[0] > ours[0]:
+            newer, older = (".".join(map(str, version)) for version in (current[0], ours[0]))
+            sys.exit(f"This project was set up with skillead {newer}, and the installed plugin is {older}: its files"
+                     " are older than the project's. Nothing was written. Update the plugin first"
+                     " (https://github.com/cyberyon-official/skillead#updates), open a new session,"
+                     " then run setup again.")
+        offered = current != ours
 
     written, identical, different = [], [], []
     for relative, text in texts.items():
@@ -110,6 +155,9 @@ def main(argv=None):
             print(f"Already present, {label}:")
             for relative in names:
                 print(f"  {relative}")
+    if offered:
+        print("To propose for `## Agent loop` in CLAUDE.md, in place of any `- Set up with skillead` line:")
+        print(installed)
     print("Next: fill in ci/gates.json, docs/agents/toolchain.md, .claude/skills/verify/SKILL.md,"
           " CONTEXT.md, PRODUCT.md; then run `python3 ci/check.py`.")
     return 0

@@ -67,6 +67,8 @@ and show where it came from:
    the project may have removed them; and if `DESIGN.md` or
    `.claude/loop-issues.json` is absent, say that it comes back without a
    project type unless the user gives one (`--type`).
+   If the script refuses because a newer skillead set up the project, pass its
+   message on and stop here: propose nothing, write nothing.
 2. First setup: on their go-ahead, run the same command without `--dry-run`.
    Already set up: the user chooses among the files shown as to write.
    Run the same command without `--dry-run`, with one `--only <path>` per
@@ -75,13 +77,26 @@ and show where it came from:
 3. Compare each file listed as different, and no other, with its version in
    `templates/project/` in the plugin, reading each `{{…}}` there as the fact
    it stands for. Edit a file only once the user approved its proposal; a
-   refused one leaves the file as it is.
+   refused one leaves the file as it is. Leave the line
+   `- Set up with skillead …` out of this comparison: item 4 below handles it.
 
    | File | What to do |
    |---|---|
    | `ci/check.py`, the template's own files in `ci/guards/`, `docs/adr/0000-template.md` | Show every line the template's version adds, changes or removes, and propose that version. |
    | `ci/gates.json`, `CONTEXT.md`, `PRODUCT.md`, `DESIGN.md`, `README.md`, `.claude/loop-issues.json`, numbered ADRs from `0001` on | Say that they differ and are the project's. Propose nothing here; on a first setup only, "Fill the gate for the stack" may propose to fill `ci/gates.json` and `.claude/loop-issues.json`. |
    | Any other | Show the missing, changed and extra parts, and propose an edit that keeps the project's own text, ADR index rows included, unless the user asks to remove it. A skillead command that the template names differently is not the project's own text: propose the template's. Never add a pointer to an absent file. `CLAUDE.md` is merged, never replaced. |
+
+4. When the script printed a `- Set up with skillead …` line to propose, on a
+   first setup too, propose it for `CLAUDE.md` separately from every other
+   change, even when no file differs or the user refuses all the rest. Copy
+   the line as printed, never one you compose. Say what it means: the version
+   setup last ran with here, not that every change was accepted; it spares
+   the user, and others who share the project, the reminder for this version.
+   Approved, it replaces the existing `- Set up with skillead` line, else it
+   becomes the last line of `## Agent loop`; there is never a second one. If
+   the file has no such section, propose the section with it. If the line
+   would take `CLAUDE.md` to 5000 bytes or more (guard `claude_md_ceiling`),
+   say in the same proposal what to shorten.
 
 ## 3. Fill the gate for the stack
 

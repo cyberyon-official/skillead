@@ -14,7 +14,11 @@ from unittest import mock
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "ci"))
+sys.path.insert(0, str(REPO / "skills" / "setup"))
 from check import shell_argv  # noqa: E402
+from new_project import PROJECT_OWNED  # noqa: E402
+
+REFERENCE_LINE = re.compile(r"(?m)^- Set up with skillead .*$")
 
 
 def generate(target, *args):
@@ -310,6 +314,72 @@ class Template(unittest.TestCase):
         self.assertIn("zz.bin: not a UTF-8 text", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         self.assertFalse(target.exists())
+
+    def test_the_reference_is_written_once_and_offered_when_it_differs(self):
+        target = self.tmp / "project"
+        generate(target)
+        instructions = target / "CLAUDE.md"
+        fresh = instructions.read_text(encoding="utf-8")
+        version = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+        found = REFERENCE_LINE.findall(fresh)
+        self.assertEqual(len(found), 1, "a new project has one reference")
+        installed = found[0]
+        self.assertRegex(installed, rf"^- Set up with skillead {re.escape(version)} \([0-9a-f]{{8}}\)\.$")
+        self.assertEqual(fresh.rstrip("\n").splitlines()[-1], installed, "the last line of the Agent loop section")
+
+        for label, text, offered in (("up to date", fresh, False),
+                                     ("missing", fresh.replace(installed + "\n", ""), True),
+                                     ("older", fresh.replace(installed, "- Set up with skillead 0.1.0 (00000000)."),
+                                      True)):
+            with self.subTest(reference=label):
+                instructions.write_text(text, encoding="utf-8")
+                result = generate(target, "--dry-run")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(installed in result.stdout, offered, result.stdout)
+                self.assertEqual(instructions.read_text(encoding="utf-8"), text)
+                check = guards(target)
+                self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+        existing = self.tmp / "existing"
+        existing.mkdir()
+        own = b"# Mine\n\nCaf\xe9.\n"
+        (existing / "CLAUDE.md").write_bytes(own)
+        for options in (("--dry-run",), ()):
+            with self.subTest("a repository with its own CLAUDE.md", options=options):
+                result = generate(existing, *options)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertIn(installed, result.stdout)
+                self.assertEqual((existing / "CLAUDE.md").read_bytes(), own)
+
+    def test_an_older_plugin_writes_nothing_in_a_newer_project(self):
+        target = self.tmp / "newer"
+        generate(target, "--no-git")
+        instructions = target / "CLAUDE.md"
+        text = REFERENCE_LINE.sub("", instructions.read_text(encoding="utf-8")).rstrip("\n")
+        instructions.write_text(f"{text}\n- Set up with skillead 999.0.0 (00000000).\n", encoding="utf-8")
+        (target / "docs" / "testing.md").unlink()
+        before = {path: path.read_bytes() for path in target.rglob("*") if path.is_file()}
+        version = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+        for options in (("--dry-run",), ()):
+            with self.subTest(options=options):
+                result = generate(target, *options)
+                output = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, output)
+                for word in ("999.0.0", version, "update"):
+                    self.assertIn(word, output.lower())
+                self.assertNotIn("docs/testing.md", output)
+                self.assertNotIn("Traceback", output)
+                self.assertEqual({path: path.read_bytes() for path in target.rglob("*") if path.is_file()}, before)
+
+    def test_the_files_setup_never_proposes_are_the_ones_its_skill_names(self):
+        skill = (REPO / "skills" / "setup" / "SKILL.md").read_text(encoding="utf-8")
+        row = re.search(r"(?m)^ *\| (`ci/gates\.json`[^|]*)\|", skill)
+        self.assertIsNotNone(row, "setup's table has no row for the project's own files")
+        # The row also names the numbered ADRs, "from `0001` on".
+        self.assertEqual(PROJECT_OWNED, set(re.findall(r"`([^`]+)`", row[1])) - {"0001"})
+        for name in PROJECT_OWNED:
+            self.assertTrue((REPO / "templates" / "project" / name).is_file(), name)
 
     def test_old_adrs_have_a_way_back_to_green(self):
         dated, clean = "Since 2026-01-02, see #12.", "One reason."
