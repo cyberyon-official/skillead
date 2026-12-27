@@ -50,6 +50,15 @@ the same name:
   issue publisher gets `<plugin>/skills/issue/SKILL.md`.
 - **Step 0** — instead of `command -v skillead`, check that
   `<plugin>/bin/skillead` exists.
+- **Auto** — your instructions say that Auto mode selects the model →
+  give `skillead state model` the word `auto`, never a guessed name, and
+  tell the user at Step 0, once, in their language: Copilot selects the
+  model and may change it during the run, and the loop's agents follow
+  its selection; Copilot's own screen shows the selected model; `/model`
+  sets a fixed one, if their Copilot plan offers the choice. One message
+  with the `/every 20m` line and the output of `state model`: an
+  exception to the chat rule (step 6), with no 🐢, no model name and no
+  question; the loop goes on. No such notice → add nothing.
 - **Spawns** — run each one in the background: its end wakes you, and
   `read_agent` gives its last line. `SendMessage` is `write_agent` with
   the `agent_id` the spawn returned, never the role's name. `ListAgents`
