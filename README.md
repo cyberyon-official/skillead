@@ -269,8 +269,10 @@ to the guides, decisions and checklists (some still to fill in).
 python3 ci/check.py   # merge gate: hook tests, template tests, then the guards
 ```
 
-CI (`.github/workflows/hooks.yml`) runs it on Ubuntu, macOS and Windows
-with Python 3.10 and 3.13, and rejects any path that is invalid on NTFS.
+On every push and pull request, CI (`.github/workflows/hooks.yml`) runs it
+on Ubuntu and Windows with Python 3.10 and 3.13, and rejects any path that
+is invalid on NTFS. On macOS it runs on request, with the same Python
+versions: start the `macOS` workflow from the Actions tab.
 
 ## Security
 
