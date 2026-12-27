@@ -63,7 +63,7 @@ _Avoid_: paused issue, pending issue
 A numbered lane of the loop with its own worktree, database and QA ports; slot 1 by default, more only when the user asks for parallel loops.
 
 **Integration branch**:
-The branch every lot of a run merges into: `loop/<UTC date>`, or one of its own for a **Milestone**. Only the closing MR reaches the default branch.
+The branch every lot of a run merges into: `loop/<UTC date>`, or `milestones/<name>` for a **Milestone**, after its title. Only the closing MR reaches the default branch.
 
 **Milestone**:
 A group of issues the maintainer puts together on the forge, with a title and a number. One run of `/skillead:milestone` takes the open issues of one milestone; the loop never decides which issues it holds.
