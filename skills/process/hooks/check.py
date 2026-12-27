@@ -3,11 +3,16 @@
 
 Exit 1 = forge or usage error, never a refusal.
   check.py issue <gh|glab> <project> <n> [--blockers | <template section>…]
-    A label starting with `blocked`, in any case, refuses first. No
-    section given → labels only: the body and its blockers are not judged.
-    --blockers → the label and the blockers, not the template.
+    A label starting with `blocked`, in any case, refuses first; only
+    `blocked-waiting` passes, once the loop's latest question has an answer.
+    Then an open blocker that waits, direct or not, refuses. No section
+    given → nothing else of the body is judged.
+    --blockers → every open direct blocker refuses too, not the template.
     LOOP_INTEGRATED="<n>…": blockers merged into the run's integration
     branch, still open on the forge until the closing MR, count as done.
+  check.py answers <gh|glab> <project> <n>
+    WRITES on the forge: 👀 on each answer. Then prints the loop's questions
+    and the comments of people who can write, for issue.md.
   check.py milestone <gh|glab> <project> [<number or title>]
     Prints `<key> <title>`, then the `queue:` line: its open issues. The
     key is unique in the project. Refuses unless one open milestone fits.
@@ -18,6 +23,7 @@ Exit 1 = forge or usage error, never a refusal.
   check.py overlap <new contract.md> <in-flight contract.md>…
     Paths matching the profile's `generated` (or LOOP_GENERATED) never hold.
 """
+import functools
 import itertools
 import json
 import os
@@ -31,8 +37,14 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as L  # noqa: E402
 
-USAGE = "usage: check.py issue|milestone|contract|overlap …"
+USAGE = "usage: check.py issue|answers|milestone|contract|overlap …"
 NEED_ID = re.compile(r"(?<!\w)N[0-9]+(?!\w)")
+WAITING = "blocked-waiting"
+QUESTION = "<!-- skillead:question -->"
+LOOP_NOTE = "<!-- skillead:loop -->"
+BLOCKED_BY = re.compile(r"(?i)(?:blocked by|bloquée? par) #([0-9]+)")
+# Never a bare 404: an issue number can hold it.
+NO_SUCH_ISSUE = {"gh": "Could not resolve to an issue", "glab": "(HTTP 404)"}
 
 
 # ---------------------------------------------------------------- issue
@@ -72,24 +84,112 @@ def issue_json(forge: str, project: str, n: str) -> dict:
 
 
 def check_issue(forge, project, n, sections, fetch=issue_json):
-    issue = fetch(forge, project, n)
-    for label in issue["labels"]:
-        if label.lower().startswith("blocked"):
+    read = functools.lru_cache(maxsize=None)(fetch)
+    issue = read(forge, project, n)
+    # Another hold comes first: an answer does not lift it.
+    for label in sorted(issue["labels"], key=lambda name: name.lower() == WAITING):
+        if not label.lower().startswith("blocked"):
+            continue
+        entries = thread(forge, project, n) if label.lower() == WAITING else []
+        latest = entries[-1] if entries else {"kind": "comment"}
+        if latest["kind"] == "question":
+            raise L.Refuse(f"waiting issue, no answer yet — {latest['url']}")
+        if latest["kind"] == "comment":  # no question at all
             raise L.Refuse(f'on hold by label "{label}" — remove the label, then start the loop again')
+
+    integrated = os.environ.get("LOOP_INTEGRATED", "").replace("#", "").split()
+    bodies, seen = [issue["body"]], {n, *integrated}
+    for body in bodies:  # grows with each open blocker
+        for blocker in BLOCKED_BY.findall(body):
+            if blocker in seen:
+                continue
+            seen.add(blocker)
+            try:
+                behind = read(forge, project, blocker)
+            except L.Fail as e:
+                if NO_SUCH_ISSUE[forge] in str(e):
+                    continue
+                raise
+            if not behind["open"]:
+                continue
+            if WAITING in [label.lower() for label in behind["labels"]]:
+                questions = [e["url"] for e in thread(forge, project, blocker) if e["kind"] == "question"]
+                raise L.Refuse(f"blocked by #{blocker}, a waiting issue — {questions[-1]}" if questions else
+                               f'blocked by #{blocker}, on hold by label "{WAITING}" — remove the label on #{blocker}')
+            bodies.append(behind["body"])
+
     if not sections:
         return
-    body = issue["body"]
     if sections != ["--blockers"]:
         for name in sections:
-            if not any(line.startswith("**" + name) for line in body.splitlines()):
+            if not any(line.startswith("**" + name) for line in issue["body"].splitlines()):
                 raise L.Refuse("outside template")
-    integrated = os.environ.get("LOOP_INTEGRATED", "").replace("#", "").split()
-    for m in re.finditer(r"(?i)(blocked by|bloquée? par) #([0-9]+)", body):
-        blocker = m.group(2)
-        if blocker in integrated:
-            continue
-        if fetch(forge, project, blocker)["open"]:
+    for blocker in BLOCKED_BY.findall(issue["body"]):
+        if blocker not in integrated and read(forge, project, blocker)["open"]:
             raise L.Refuse(f"blocked by #{blocker}")
+
+
+def writers(forge: str, project: str, authors: set) -> set:
+    """The ids, among authors, of the people who can write to the project."""
+    if forge == "gh":
+        members = forge_list(forge, f"repos/{project}/collaborators?affiliation=all")
+        return authors & {m["id"] for m in members if m["permissions"]["push"] and m["type"] == "User"}
+    members = forge_list(forge, f"projects/{project}/members/all?show_seat_info=false")
+    able = authors & {m["id"] for m in members if m["access_level"] >= 30 and m["state"] == "active"}
+    return {number for number in able if not ask_forge([forge, "api", f"users/{number}"])["bot"]}
+
+
+def thread(forge: str, project: str, n: str) -> list:
+    """The questions of the loop on issue n and what people who can write said, oldest first."""
+    try:
+        if forge == "gh":
+            comments = [{"id": c["id"], "body": c["body"], "url": c["html_url"],
+                         "by": c["user"] or {"id": None}}  # a deleted account
+                        for c in forge_list(forge, f"repos/{project}/issues/{n}/comments")]
+        elif forge == "glab":
+            issue = f"projects/{project}/issues/{n}"
+            notes = [c for c in forge_list(forge, f"{issue}/notes?sort=asc") if not c["system"]]
+            page = ask_forge([forge, "api", issue])["web_url"] if notes else ""
+            comments = [{"id": c["id"], "body": c["body"], "url": f"{page}#note_{c['id']}", "by": c["author"]}
+                        for c in notes]
+        else:
+            raise L.Fail(f"unknown forge: {forge}")
+        comments = [c for c in comments if not c["body"].startswith(LOOP_NOTE)]
+        able = writers(forge, project, {c["by"]["id"] for c in comments}) if comments else set()
+        entries, kind = [], "comment"
+        for c in comments:
+            if c["by"]["id"] not in able:
+                continue
+            asked = c["body"].startswith(QUESTION)
+            entries.append({"kind": "question" if asked else kind, "id": c["id"], "url": c["url"],
+                            "author": c["by"]["login" if forge == "gh" else "username"],
+                            "body": c["body"].removeprefix(QUESTION).strip()})
+            if asked:
+                kind = "answer"
+        return entries
+    except (KeyError, TypeError, AttributeError):
+        raise L.Fail(f"{forge}: unreadable comments or members for #{n}")
+
+
+def check_answers(forge: str, project: str, n: str) -> None:
+    entries = thread(forge, project, n)
+    for entry in entries:
+        if entry["kind"] != "answer":
+            continue
+        if forge == "gh":  # the same reaction twice is no error
+            ask_forge(["gh", "api", "-X", "POST", f"repos/{project}/issues/comments/{entry['id']}/reactions",
+                       "-f", "content=eyes"])
+            continue
+        emoji = f"projects/{project}/issues/{n}/notes/{entry['id']}/award_emoji"
+        if not any(e.get("name") == "eyes" for e in forge_list(forge, emoji)):
+            ask_forge(["glab", "api", "-X", "POST", emoji, "-f", "name=eyes"])
+    if not entries:
+        return
+    # Printed last: a failed 👀 leaves no half thread in issue.md.
+    print("\n## Comments")
+    for entry in entries:
+        who = "Question of the loop" if entry["kind"] == "question" else f"{entry['kind'].title()} of {entry['author']}"
+        print(f"\n### {who} — {entry['url']}\n\n{entry['body']}")
 
 
 # ---------------------------------------------------------------- milestone
@@ -98,7 +198,7 @@ def forge_list(forge: str, path: str) -> list:
     """Every entry of a forge list, one request per page until an empty page."""
     entries = []
     for page in itertools.count(1):
-        request = f"{path}&per_page=100&page={page}"
+        request = f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}"
         answer = ask_forge([forge, "api", request])
         if not isinstance(answer, list):
             raise L.Fail(f"{forge}: unreadable answer to `{request}`")
@@ -233,6 +333,8 @@ def main(argv):
     mode = argv[0] if argv else ""
     if mode == "issue" and len(argv) >= 4:
         check_issue(argv[1], argv[2], argv[3], argv[4:])
+    elif mode == "answers" and len(argv) == 4:
+        check_answers(*argv[1:])
     elif mode == "milestone" and len(argv) in (3, 4):
         check_milestone(*argv[1:])
     elif mode == "contract" and len(argv) == 2:

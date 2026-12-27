@@ -233,7 +233,8 @@ class CheckIssue(HookCase):
 
     def fetch(self, forge, project, n):
         if n not in self.forge:
-            raise L.Fail(f"404 #{n}")
+            raise L.Fail("GraphQL: Could not resolve to an issue or pull request "
+                         f"with the number of {n}. (repository.issue)")
         return {"labels": [], **self.forge[n]}
 
     def check(self, n, sections=SECTIONS, forge="gh"):

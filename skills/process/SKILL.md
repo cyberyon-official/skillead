@@ -168,7 +168,8 @@ milestone, with its name as the facts of that run hold it).
 - **Mode** — `loop-issues: automerge` documented in the repo →
   **autonomous** (labels, merges into `<integration>`, the closing
   MR merged once green); else **draft**: never write queue labels,
-  never merge, every MR opens as a draft. A milestone run: § Milestone,
+  never merge, every MR opens as a draft. Both write `blocked-waiting`
+  (step 5, **Question**). A milestone run: § Milestone,
   rules 7 and 8.
 - **Integration branch** — `<integration>` = the `integration:` line
   of `state.md`; none → `loop/<UTC date>`, written there (a milestone
@@ -257,10 +258,14 @@ milestone, with its name as the facts of that run hold it).
   from then on AskUserQuestion is refused in this session (nobody
   answers an autonomous loop) until `skillead loop_running stop`.
   A `state.md` with lots in flight → resume them at their phase
-  before selecting anything, its `mode:`, `planned:` and `done:`
+  before selecting anything (one at a `contract` phase: step 5,
+  **Resumed at `contract`**, first), its `mode:`, `planned:` and `done:`
   kept, its `stopped:` line dropped; none, or no lot in flight → a
   new run (`integration:`/`integrated:` survive until the closing merges): `mode: run`, `planned: <N> (+0)`, N = the lots this run
-  plans, `queue:` = the run's scope (step 1), no `done:` or `stopped:` line.
+  plans, `queue:` = the run's scope (step 1), no `done:` or `stopped:`
+  line. A new run of `/skillead:process` also keeps the direct waiting
+  lines (step 1) and adds their issues to `queue:`; a dependent one goes,
+  its issue comes back only when the user names it.
 
 ## The loop
 
@@ -301,17 +306,38 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    other issue (named by its number in the invocation, naming a red
    job, a dependency of step 3) runs it without them: only a label
    starting with `blocked` refuses it, never its body or an open
-   dependency. The next task of a split issue already started is not
-   checked again. Exit 2 → `#<n> — <its stderr>` in the skip list of
+   dependency, except a blocker that waits for an answer, direct or not.
+   Every check runs with `LOOP_INTEGRATED` = the issue numbers of the
+   `integrated:` lines. The next task of a split issue already started is
+   not checked again. Exit 2 → `#<n> — <its stderr>` in the skip list of
    `state.md`, next candidate; the check runs again at every selection,
    so removing the label frees the issue. Exit 1 (forge unreadable) →
    stop the selection, nobody skipped, one line `🐢 #<n> not started —
    <its stderr>`.
 
+   **Waiting lines.** A `skip:` line whose reason holds `waiting issue` is
+   a waiting line: **direct** for the issue's own question, **dependent**
+   for `blocked by #<m>, a waiting issue`. Both carry the question's link.
+   - At each selection, on every path below, the direct ones come first.
+     The issue is closed on the forge → its line goes and it leaves
+     `queue:`. Else its check, as for an issue named by its number: it
+     passes → select it.
+   - A dependent line is judged again at each selection too, like any
+     candidate, whatever the state of #m.
+   - An issue named in the invocation and refused with a waiting line,
+     direct or dependent, stays in `queue:`; its chat line, said once per
+     run, is `❓ #<n> <its stderr>`, never the ⛔ of **Paths**.
+   - Every issue left to start has a waiting line, direct or dependent, or a
+     step-3 `blocked by #<m>` line that leads, directly or through other
+     such lines, to an issue with a waiting line, and no lot is in a slot,
+     `held:` or `queued:` → `mode: drain`, then `skillead state tick`, as
+     for a refused named issue below. A milestone run: § Milestone, rule 8.
+   - Never look at another waiting issue of the project.
+
    **Paths.** A milestone run: § Milestone, rule 4, and none of the paths
    below; the order stays. An issue named in the invocation arguments comes first,
    and the loop stops after the summary line of the last one started,
-   once no named issue is left to check. Refused →
+   once no named issue is left to check. Refused without a waiting line →
    also one line `⛔ #<n> refused — <its stderr>` in the chat, and it
    leaves `queue:`: said once per run. Then the next named issue, never
    the paths below. That refusal leaves no named issue to start and no
@@ -339,17 +365,22 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    lowest IID; one whose files a lot in flight touches only when
    nothing else remains. Scope drained → the closing. Draft mode: skip
    candidates with an MR from an `agent/issue-<n>` branch open or merged
-   into `<integration>`, or on the skip list. A queue candidate's check runs with
-   `LOOP_INTEGRATED` = the issue numbers of the `integrated:` lines and
+   into `<integration>`, or on the skip list. A queue candidate's check
    ends with `<Template sections…>`. The skip lines are rewritten at every
    selection, except a step-3 `blocked by #<m>` line: it survives and
    skips its issue in both modes while #m is open (#m's state read as
    `skillead check issue` reads a blocker). A closed or `integrated:` blocker frees its issue. None, no lot in a
    slot or `held:`, and `integrated:` lines → the closing (§ Closing);
+   only waiting lines left, or lines that lead to one → **Waiting lines** above;
    else end your turn, the watchdog re-polls.
 
 2. **Lock** — write `<report-dir>/issue.md` (title, body, labels): every
-   phase reads it, never the forge. Autonomous: `ready-for-agent` → `picked-by-agent`.
+   phase reads it, never the forge. Then, whatever its labels, `skillead
+   check answers <gh|glab> <project> <n> >> <report-dir>/issue.md`: it puts
+   👀 on each answer and adds the loop's questions, their answers and the
+   other comments of people who can write to the project. Exit 1 → `🐢 #<n>
+   not started — <its stderr>`, no spawn, step 2 again at the next
+   wake-up. Autonomous: `ready-for-agent` → `picked-by-agent`.
    Write the launch pack's env block, slot substituted, to
    `<worktrees dir>/slot-<s>.env` (beside the worktree, never in
    it): the slot env hook sources it.
@@ -366,11 +397,20 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    `turns: Builder` → `build <k>` at once, `turns: Navigator` → no
    `build <k>` unless a test stays red.
 
+   **The label goes** at the first end of `contract` that is not a new
+   `question.md` (`CONTRACTED`, a dependency, a failure), when `issue.md`
+   lists `blocked-waiting`; already gone is fine. GitHub: `gh issue edit
+   <n> -R <project> --remove-label blocked-waiting`. GitLab: `glab api -X
+   PUT projects/<project>/issues/<n> -f remove_labels=blocked-waiting`.
+   It fails → `🐢 #<n> label not removed — <its stderr>`, again at the next
+   wake-up; the next phase does not wait for it.
+
    | Agent, phase | Result | Next |
    |---|---|---|
    | `skillead:loop-builder` `contract` | the FIRST `CONTRACTED` | never the contract: the simplification pass (a) |
    | | `CONTRACTED`, after (a) | the contract checks (b), then the review choice (c) |
-   | | `NEEDS-CLARIFICATION <path>` | a milestone run: § Milestone, rules 4 and 7; else on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1). A lot that leaves its slot to wait ends as step 6 says: its `❓` line, its times, its `done:` line. That `❓` line never stops the loop when its dependency is selected next |
+   | | `NEEDS-CLARIFICATION <question.md>` | step 5, **Question** |
+   | | `NEEDS-CLARIFICATION <contract.md>`, which names `blocked by #<m>` | a dependency, never a question. A milestone run: § Milestone, rules 4 and 7; else on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no queue label written in draft mode); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1). A lot that leaves its slot to wait ends as step 6 says: its `❓` line, its times, its `done:` line. That `❓` line never stops the loop when its dependency is selected next |
    | `skillead:loop-contract-reviewer`, **one round, never two** (d) | `CONTRACT-OK` | the first turn of slice 1, handed the review path (its `minor` lines amend the contract) |
    | | `CONTRACT-REWORK <path>` | `contract` once more with that path (amends, answers each finding) → the contract checks (b) again → the first turn of slice 1 whatever else that amendment says. The shipper copies the open findings into `pack-1.md` and the code review judges them on the diff |
    | `skillead:loop-navigator` `tests <k>` or `tests ship <r>` | `RED <tests.md>` | the Builder of that step (`build <k>` or `ship <r>`), handed `tests.md` |
@@ -544,11 +584,52 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    audit.
 
 5. **Failure** — never merge, close the MR if opened, comment the
-   issue with the summary, run step 4's cleanup block (worktree,
-   branch, QA stack, databases). NEEDS-CLARIFICATION:
-   autonomous → both labels off + `agent-failed`; draft → skip list.
-   Other: autonomous → `ready-for-agent` + `agent-failed`; draft →
-   skip list. A milestone run: also § Milestone, rule 7.
+   issue with the summary, its first line `<!-- skillead:loop -->` (without
+   it, the comment reads as a person's answer), run step 4's cleanup block
+   (worktree, branch, QA stack, databases). Autonomous →
+   `ready-for-agent` + `agent-failed`; draft → skip list. A milestone
+   run: also § Milestone, rule 7.
+
+   **Question** — `question.md` is no failure: never `agent-failed`. In
+   every mode, in this order:
+   1. `skillead check issue <gh|glab> <project> <n>`. It says `on hold by
+      label "<another label>"` → that hold comes first: no label, no
+      comment, go to 3; the next `contract` asks. Else the label. GitHub:
+      `gh label create blocked-waiting -R <project>` ("already exists" is
+      fine), then `gh issue edit <n> -R <project> --add-label
+      blocked-waiting`. GitLab, which creates it: `glab api -X PUT
+      projects/<project>/issues/<n> -f add_labels=blocked-waiting`.
+   2. `skillead check issue` again. It says `waiting issue, no answer yet —
+      <url>` and `issue.md` does not hold that URL → this question is
+      already there, post nothing. In every other case, an older question
+      that `issue.md` holds included, post one comment, the marker first:
+      ```bash
+      # GitHub
+      { echo '<!-- skillead:question -->'; cat <report-dir>/question.md; } | gh issue comment <n> -R <project> --body-file -
+      # GitLab
+      { echo '<!-- skillead:question -->'; cat <report-dir>/question.md; } | glab api -X POST projects/<project>/issues/<n>/notes -F body=@-
+      ```
+   3. `skillead check issue` again: its stderr gives `skip: #<n> — <its
+      stderr>` and the summary line `❓ #<n> <its stderr>`. It reads as an
+      answer already there (exit 0) → step 2 again, then `contract`.
+   4. Step 4's cleanup block. Autonomous: `picked-by-agent` →
+      `ready-for-agent`. The lot leaves its slot as step 6 says; an
+      independent issue is selected next.
+
+   A command of 1 to 3 fails (a check: exit 1) → one line `🐢 #<n>
+   question not posted — <its stderr>`; the lot keeps its slot and 1 to 3
+   run again at the next wake-up; once the comment is posted, 3 alone: an
+   answer may be there already, and 2 would ask again.
+
+   **Resumed at `contract`** — a session may have stopped while it asked.
+   Before the phase starts again, step 1's check on the issue, with the old
+   `issue.md`:
+   - refused with a question URL that `issue.md` does not hold → that
+     question is posted: 3 and 4 above;
+   - refused for `blocked-waiting` without a question, or with a URL that
+     `issue.md` holds, while `question.md` exists → **Question** now;
+   - any other refusal → its `skip:` line, and the lot leaves its slot;
+   - passes → step 2 again, then the phase with the fresh `issue.md`.
 
 6. **Relay** — at EVERY transition (phase to phase, verify to queue,
    one issue to the next), the next spawn is in flight BEFORE the
@@ -557,7 +638,8 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    lines:
    `✅ #<n> merged (!<mr>)` | `📝 #<n> drafted` |
    `⚠️ #<n> drafted flagged — <review|qa> not converged` | `❓ #<n>
-   needs clarification` | `❌ #<n> failed → re-queued`. A lot blocked by a
+   waiting issue, no answer yet — <question url>` | `❓ #<n> blocked by
+   #<m>` | `❌ #<n> failed → re-queued`. A lot blocked by a
    dispute adds the test, the Builder's position (`dispute-<step>.md`) and
    the Navigator's (`tests.md` § Answers). Writing #n's
    summary line retries a `held: contract` (disk) spawn before any
@@ -571,11 +653,11 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    the `done:` line before `count` runs, and drop the lot's slot or
    `queued:` line only once its times are read (STATE.md § Phase
    times). Every reply ends with the counter. Nothing else
-   reaches the chat but 🐢, step 1's ⛔ and a question: the rest goes to `<report-root>/to-know-<loop>.md`.
+   reaches the chat but 🐢, step 1's ⛔ and ❓, and a question: the rest goes to `<report-root>/to-know-<loop>.md`.
    A phase transition that ends no lot writes NOTHING in the chat —
    no recap of a report, no "slot 2 is building", no decision
    explained: the turn ends on the spawn. A reply is a summary line
-   (with its counter and times), a 🐢, a ⛔, a 🔧, or the answer to the user's own
+   (with its counter and times), a 🐢, a ⛔, a ❓, a 🔧, or the answer to the user's own
    question; anything longer goes to `a-savoir`. (User, 2026-10-15:
    « don't trickle out what happens outside the counter ».)
 
@@ -635,16 +717,16 @@ a run of `/skillead:process` never reads them.
    ever stacked: the Step 0 facts of every spawn say "milestone run", and a
    dependency found at contract ends the lot with `skip: #<n> — blocked by
    #<m>`: it leaves its slot as step 6 says and, in autonomous mode, goes
-   back to `ready-for-agent`. That line alone is judged again in the same
-   run: it goes once #m is closed or `integrated:`. #m already closed when
+   back to `ready-for-agent`. That line and the waiting lines (rule 5)
+   alone are judged again in the same run. It goes once #m is closed or
+   `integrated:`, never on the check, which does not see a dependency the
+   body leaves out. #m already closed when
    the lot ends → `skip: #<n> — needs #<m>, closed without its code here`,
    kept. #m is selected next only when it is in `queue:`.
-5. **Issue file** — `issue.md` also holds the issue's comments by people
-   who can write to the project, since phases never read the forge.
-   GitHub: `gh api repos/<project>/collaborators/<login>/permission` says
-   `admin` or `write`. GitLab: `glab api
-   projects/<project>/members/all/<user id>` gives an `access_level` of 30
-   or more. Any other answer → the comment is left out.
+5. **Waiting issue** — a waiting line (step 1), direct or dependent, is
+   judged again at each selection, with rule 4's check. Its question holds
+   only that issue and those that depend on it. The last message of rule 8
+   gives its reason, so the question's link.
 6. **Up to date** — before each `contract` spawn, once `<integration>` is
    on origin and no `queued:` head is running (both use the integration
    worktree, one at a time): `git fetch origin`, then `origin/<default>` or
@@ -659,7 +741,7 @@ a run of `/skillead:process` never reads them.
    PR ready (step 4's row on the MR then holds). A lot that ends
    otherwise, in either mode → `skip: #<n> — <reason>`, kept when the skip
    lines are rewritten: the issue is not selected again in this run (rule
-   4's `blocked by` line excepted). Step 5 also deletes the remote
+   4's `blocked by` line and the waiting lines of rule 5 excepted). Step 5 also deletes the remote
    `agent/issue-<n>`.
 8. **End** — no lot is in a slot, `held:` or `queued:`, and a selection
    that has just rewritten the skip lines leaves each `queue:` issue with
@@ -859,7 +941,9 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
 - Only user interruption ends the loop, the summary line of the last
   named issue started (step 1), or the disk, model and drained
   stops (§ The loop, Step 0); every way run
-  `skillead loop_running stop` first. With a lot still in a slot or
+  `skillead loop_running stop` first. The reply then lists each waiting
+  line, direct or dependent: `❓ #<n> — <reason>`, the question's link
+  included. With a lot still in a slot or
   `queued:`, the reply shows its times so far: `skillead state count
   <state.md> <report dir of each such lot>`, `#closing…` lots left out.
   A run that ends without a closing, whatever stops it → the reply gives
