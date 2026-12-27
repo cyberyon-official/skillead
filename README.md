@@ -94,6 +94,21 @@ copilot plugin update skillead
 Then start a new session. If you installed the plugin under its old name,
 follow [Coming from skillhead](#coming-from-skillhead) instead.
 
+An update does not change the files setup gave to your projects. When it
+changes, adds or removes one of the files setup proposes to a project, a
+message in your next session there tells you to type `/skillead:setup`. The
+message also appears when the project does not say which version it was set
+up with.
+
+- It appears once per project on each machine, for each of Claude Code and
+  Copilot CLI, whatever you do next, until another update calls for it.
+  Nothing runs or changes by itself.
+- It appears only in a session opened in the folder that holds the project's
+  `CLAUDE.md`, not in a subfolder.
+- On Copilot CLI, it appears after your first prompt.
+
+What the machine remembers, and where: [`SECURITY.md`](SECURITY.md).
+
 ### Requirements
 
 | Platform | Skills | Needs |
@@ -212,8 +227,8 @@ every push:
 
 | Path | Content |
 |---|---|
-| `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's PreToolUse hooks), `marketplace.json`, `icon.png` |
-| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json` and `guard.py`, which run Claude Code's hooks there |
+| `.claude-plugin/` | Claude Code packaging: `plugin.json` (manifest), `hooks.json` (the plugin's hooks), `marketplace.json`, `icon.png` |
+| `.github/plugin/` | GitHub Copilot CLI packaging: `plugin.json`, which names the skills and agents Copilot gets, `hooks.json`, its hooks, and `guard.py`, which runs Claude Code's PreToolUse hooks there |
 | `skills/<name>/` | The skills; `skills/process/hooks/` holds the hook scripts |
 | `agents/` | The eleven pinned agents, invoked as `skillead:<name>` |
 | `bin/skillead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillead state tick <state.md>`) |
@@ -283,6 +298,15 @@ differs from the current template, proposes the absent files and an edit for
 each file that differs, and applies only what you accept. It proposes no
 change to the project's own files: gate list, glossary, product and design
 docs, README, hook profile, numbered ADRs.
+
+Setup records the version it last ran with in the project, as the last line
+of `## Agent loop` in `CLAUDE.md`: `- Set up with skillead 1.0.0 (3f9a1c2e).`
+The code in brackets identifies the template files of that version. In a
+project that already has a `CLAUDE.md`, setup proposes this line like any
+other change. Once you commit and share it, the other members and machines
+no longer get the message for that version. If the project was set up with a
+newer version than yours, setup changes nothing and asks you to update the
+plugin first.
 
 Without Claude Code or Copilot CLI, the generator alone does the first step:
 

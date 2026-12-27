@@ -120,6 +120,9 @@ The plugin's number, `major.minor.patch`, held by the Claude Code manifest. Only
 **Release**:
 The maintainer's gesture that checks `main`, raises the **Version**, tags it and publishes it with notes. Users receive only that.
 
+**Reference**:
+The line of a project's `CLAUDE.md` that names the **Version** `/skillead:setup` last ran with there. It does not say that every change was accepted. One line, replaced when raised.
+
 ## Relationships
 
 - The **Orchestrator** spawns every agent; only the **QA executor** spawns agents of its own, its **Breakers**.
