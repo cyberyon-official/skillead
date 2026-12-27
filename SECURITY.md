@@ -8,8 +8,8 @@ around a guard; a private report gets a fix and a test before it is public.
 
 ## What the PreToolUse hooks are
 
-skillead's hooks (`.claude-plugin/hooks.json`) run before Claude Code
-executes a tool call and may refuse it (exit 2). They are **guardrails for a
+skillead's PreToolUse hooks (`.claude-plugin/hooks.json`) run before Claude
+Code executes a tool call and may refuse it (exit 2). They are **guardrails for a
 cooperative agent**: they stop an agent of the loop that, under time or
 budget pressure, takes a shortcut its brief forbids — skipping git hooks,
 running the full suite during a lot, creating issues outside the reviewed `/issue` flow.
@@ -35,6 +35,25 @@ these hooks alone.
 | `spawn_guard` | A phase prompt (or description) that names a gate command, from the profile's `gate_patterns` | Spawns of the guarded loop agents |
 | `loop_running` | A question to the user (`AskUserQuestion`) while a loop runs unattended | The looping session |
 | `slot env` | Nothing: it adds the slot's environment to commands that run in a slot's worktree | Bash calls naming a slot path |
+
+## What the session-start hook does
+
+`remind_setup` runs when a session starts, on Claude Code and Copilot CLI.
+It refuses nothing, runs no setup and writes nothing in the project. It
+reads the `CLAUDE.md` of the session's folder; if that file has an
+`## Agent loop` section, it may show one message that names
+`/skillead:setup` ([when](README.md#updates)).
+
+- **In the project**: setup records one line in `CLAUDE.md`, the skillead
+  version it last ran with and a short code that identifies that version's
+  template files. In an existing `CLAUDE.md`, only if you approve it.
+- **On the machine**: the hook keeps the same kind of line, for the version
+  it last showed the message for, in one small file per project. The file's
+  name is a hash of the project's location. The files are in the
+  `setup-reminder` folder of skillead's plugin data, under
+  `~/.claude/plugins/data/` on Claude Code and `~/.copilot/plugin-data/` on
+  Copilot CLI. Nothing is sent anywhere. You can delete them: the message
+  may then appear once more.
 
 ## How commands are read
 
@@ -114,6 +133,13 @@ passes the call: the scoping fields come from Claude Code, which provides
 On Copilot CLI a failing hook would block the call. The commands in
 `.github/plugin/hooks.json` let it pass instead, also on a machine without
 Python or Git Bash.
+
+The session-start hook never stops a session: on both platforms its command
+always ends as a success. If it fails, or without Python, there is no
+message. If its memory is unreadable, the message appears again and the
+memory is rewritten. Where the platform keeps no plugin data, or it cannot
+be written, the message can repeat at each session until the project's line
+is raised.
 
 ## Supported versions
 

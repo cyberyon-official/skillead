@@ -1,6 +1,13 @@
 {
   "version": 1,
   "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "bash \"$CLAUDE_PLUGIN_ROOT/bin/skillead\" remind_setup copilot; exit 0",
+        "powershell": "& \"$(git --exec-path)/../../../bin/bash.exe\" \"$env:CLAUDE_PLUGIN_ROOT/bin/skillead\" remind_setup copilot; exit 0"
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|Agent|AskUserQuestion|.*create_issue",
