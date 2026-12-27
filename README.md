@@ -17,7 +17,7 @@ Windows.
 
 skillead is built on [Romain Baumier](https://github.com/rbaumier)'s
 [`rbaumier/skills`](https://github.com/rbaumier/skills). The `/issue` and
-`/skillead:process` workflows — the contract reviewed before any code, the
+`/skillead:milestone` workflows — the contract reviewed before any code, the
 review loop, the integration branch, the QA gate — are his design, as is
 the "one rule, one place" project structure the template follows.
 skillead keeps those two workflows and the skills they load, and makes
@@ -114,7 +114,7 @@ What the machine remembers, and where: [`SECURITY.md`](SECURITY.md).
 | Platform | Skills | Needs |
 |---|---|---|
 | Claude Code | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, `process` and `milestone`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) and Python ≥ 3.10 instead. For `setup`, for `process` and `milestone`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa`, `process` and `milestone` on a web UI, the `chrome-devtools` MCP server. |
+| GitHub Copilot CLI | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, `process` and `milestone`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead. For `setup`, `issue`, `process` and `milestone`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa`, `process` and `milestone` on a web UI, the `chrome-devtools` MCP server. |
 
 ### Plombir Git
 
@@ -204,23 +204,29 @@ every push:
 - **Your own permission rules**: replace the `skillhead` command and the
   `skillhead:` prefix with `skillead` and `skillead:`.
 
-## `/skillead:loop-issues` is now `/skillead:process`
+## `/skillead:process` and `/skillead:loop-issues` start no new run
 
-- The old name still works: it shows a warning, then starts the same loop
-  on the same issues. If it cannot, it starts nothing and shows the command
-  to type.
-- **Scheduled prompts**: use `/skillead:process` in them.
-- **Your own permission rules**: replace `skillead:loop-issues` with
-  `skillead:process`. Allow both while you still use the old name, or an
-  unattended run may stop on a permission prompt.
+The loop runs on a milestone only: put the issue in one, then type
+`/skillead:milestone <number or title>`. The old commands tell you so, unless
+they have a run to finish.
+
+- **A run already begun without a milestone**: either old command finishes
+  the issues it had started, in the mode the run began in, and lists the
+  others for you to put in a milestone. An `automerge` run merges its final
+  PR itself. In draft mode, say "merge the drafts" to deliver its drafts. Do
+  not merge such a draft yourself: its PR targets the run's `loop/<date>`
+  branch, not the default branch. To have a milestone build the issue again
+  instead, close the draft.
+- **Scheduled prompts**: replace `/skillead:process` or
+  `/skillead:loop-issues` with `/skillead:milestone <name>`.
+- **Your own permission rules**: see [Run a milestone](#run-a-milestone).
 
 ## What's inside
 
 | Skill | What it does |
 |---|---|
-| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
-| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Issue 42 is built on the branch `issues/42`: when a branch the loop did not create has that name, the loop leaves it alone, sets the issue aside, tells you which branch to rename or delete, and goes on with the others. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, even one you name, with one exception: `blocked-waiting`, once the loop's question has an answer. When the loop has a question, it asks in a comment on the issue, adds that label and goes on with the issues that do not depend on it. Answer in a comment on the issue: the loop takes it up again when it picks its next issue, or when you start it again on the same machine or name the issue. It reads only the answers of people who can write to the project, and marks them 👀. Signed in to the forge as a bot or an app, the loop cannot ask: its questions do not count. |
-| `/skillead:milestone` | Runs the same loop on the open issues of one milestone and delivers them in one main PR that you merge: see [Run a milestone](#run-a-milestone). |
+| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions and, on GitHub and GitLab, picks the milestone the issue goes in, a new one or none for now; only the publisher agent creates it (hook-enforced). |
+| `/skillead:milestone` | The only command that starts the loop: see [Run a milestone](#run-a-milestone). Implements the open issues of one milestone autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one main PR to the default branch, which you merge. Issue 42 is built on the branch `issues/42`: when a branch the loop did not create has that name, the loop leaves it alone, sets the issue aside, tells you which branch to rename or delete, and goes on with the others. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, with one exception: `blocked-waiting`, once the loop's question has an answer. When the loop has a question, it asks in a comment on the issue, adds that label and goes on with the issues that do not depend on it. Answer in a comment on the issue: the loop takes it up again when it picks its next issue, or when you start the milestone again on the same machine. It reads only the answers of people who can write to the project, and marks them 👀. Signed in to the forge as a bot or an app, the loop cannot ask: its questions do not count. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |
@@ -244,15 +250,26 @@ every push:
 The number is the last one in the milestone's web address, on GitHub or
 GitLab. Without a name, the command lists the open milestones and stops.
 
+This is the only way to start the loop. Every issue goes in a milestone, and
+a bug goes in the milestone of a patch version, such as `1.0.1`. For a fix
+under 15 lines, ask for it directly: it needs neither.
+
 - **What it takes**: every open issue the milestone holds when you start,
   blockers first, with or without `ready-for-agent`. It leaves out an issue
   with a label starting with `blocked` (but `blocked-waiting` once its
   question is answered), one blocked by an issue still open and not
-  delivered in this milestone, and one that already has an open PR.
+  delivered in this milestone, and one that already has an open PR: it names
+  the PR and leaves it open. Merge it or close it, then start the milestone
+  again. If the PR targets a `loop/<date>` branch, say "merge the drafts"
+  instead of merging it yourself.
 - **What you get**: each issue has its own reviewed PR, which the loop
   merges into the milestone's branch. After the full gates and the QA, one
   main PR opens to the default branch. It lists the issues delivered and
-  those left out, with the reasons. You merge it: the loop never does.
+  those left out, with the reasons. You merge it: the loop never does, in an
+  `automerge` project too.
+- **The default branch is red**: the loop tells you and goes on with its own
+  issues. It does not repair the branch: put an issue for the fix in a patch
+  milestone and run that one.
 - **Branches**: milestone `1.0.0` runs on `milestones/1.0.0`, and its main
   PR comes from `milestones/1.0.0-checked`. Each issue is built on
   `issues/<number>` (`issues/<number>-t<k>` for a task of a split issue), and
@@ -262,8 +279,8 @@ GitLab. Without a name, the command lists the open milestones and stops.
   number is used on GitHub, its global id on GitLab. A CI filter or a branch
   protection on `agent/*` or `loop/*` does not cover these names: add
   `issues/*` and `milestones/*` to it. A protection must let the loop push
-  to both, rewrite `issues/*` and delete both. Without a milestone, the run's
-  branch is `loop/<date>`.
+  to both, rewrite `issues/*` and delete both. A run begun without a
+  milestone keeps its branch `loop/<date>`.
 - **A branch already has the name**: the loop never takes over a branch it
   did not create. A new run stops before it changes anything and names the
   branch. Check it for undelivered work. If its run lives on another machine,
@@ -273,9 +290,8 @@ GitLab. Without a name, the command lists the open milestones and stops.
   `milestones` or `issues` also stops the run. If the name taken is one the
   closing needs, the loop stops there, keeps the finished issues, and the
   same command resumes it once the name is free.
-- **Draft mode**: with a milestone, the loop merges each finished issue into
-  the milestone's branch and the main PR stays a draft; without one, it
-  merges nothing unless you say "merge the drafts".
+- **Draft mode**: the loop merges each finished issue into the milestone's
+  branch, and the main PR stays a draft.
 - **An issue is left out**: only it and those that depend on it stop. The
   last message links its question, if it has one. Answer in a comment on
   the issue: a run still going takes it up when it picks its next issue.
@@ -287,9 +303,9 @@ GitLab. Without a name, the command lists the open milestones and stops.
 - **The main PR is still open**: the remaining issues of the milestone join
   it, after the gates and the QA have run again. Once it is merged or closed,
   they go into a new one.
-- **The loop was interrupted**: the same command resumes it;
-  `/skillead:process` does not. Neither starts while the other has an issue
-  in progress.
+- **The loop was interrupted**: the same command resumes it. It does not
+  start while another run has an issue in progress: it names that run and
+  the command that finishes it.
 - **After the merge**: the milestone's branches and its worktree stay. The
   loop deletes them when you name the milestone again with open issues left
   in it; otherwise, delete them yourself. If it finished an issue that the
@@ -297,9 +313,10 @@ GitLab. Without a name, the command lists the open milestones and stops.
   not delete them before you merge that one, or that issue's work is lost.
   It also keeps a branch that holds any other commit missing from the main
   PR and the default branch, and stops if the new run needs that name.
-- **Your own permission rules**: allow `skillead:milestone` and
-  `skillead:process`, which it loads, or an unattended run may stop on a
-  permission prompt.
+- **Your own permission rules**: for an unattended run, allow
+  `Skill(skillead:milestone)` and `Skill(skillead:process)`, which it loads,
+  and the commands your project needs (its gates, `git`, `gh` or `glab`), or
+  the run may stop on a permission prompt.
 
 ## Start a project
 

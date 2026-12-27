@@ -63,13 +63,13 @@ _Avoid_: paused issue, pending issue
 A numbered lane of the loop with its own worktree, database and QA ports; slot 1 by default, more only when the user asks for parallel loops.
 
 **Integration branch**:
-The branch every lot of a run merges into: `loop/<UTC date>`, or `milestones/<name>` for a **Milestone**, after its title. Only the closing MR reaches the default branch.
+The branch every lot of a run merges into: `milestones/<name>`, after the title of its **Milestone**, or `loop/<UTC date>` for an **ordinary run**, one begun without a milestone. Only the closing MR reaches the default branch.
 
 **Milestone**:
-A group of issues the maintainer puts together on the forge, with a title and a number. One run of `/skillead:milestone` takes the open issues of one milestone; the loop never decides which issues it holds.
+A group of issues the maintainer puts together on the forge, with a title and a number. Only `/skillead:milestone` starts a run, which takes the open issues of one milestone; a bug goes in a patch version's milestone. The loop never decides which issues it holds.
 
 **Main PR**:
-The closing MR of a milestone run: one PR to the default branch, which names the issues delivered and those left out. The user alone merges it.
+The closing MR of a milestone run: one PR to the default branch, which names the issues delivered and those left out. The user alone merges it, in an `automerge` project too.
 
 **One-liner**:
 The single output line of a child agent (verdict + report path). A report copied verbatim elsewhere is a process failure.

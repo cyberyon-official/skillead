@@ -6,6 +6,8 @@
                step 3 has a row for each last line of a Builder or a Navigator
   briefs       every `FILE.md § Heading` reference names an existing heading;
                `skillead branch` alone acts on an `issues/` branch
+  way in       only the milestone command starts a run; what is the user's
+               (main PR, default branch, an issue's milestone) stays theirs
 """
 import re
 import shutil
@@ -107,6 +109,71 @@ class IssueBranches(unittest.TestCase):
         for place in (draft_skip, selection):
             for branch in ("issues/<n>", "agent/issue-<n>"):
                 self.assertIn(f"`{branch}`", place)
+
+
+class OneWayIn(unittest.TestCase):
+    MILESTONE = "/skillead:milestone"
+
+    def frontmatter(self, skill):
+        header = L.read_text(PLUGIN / "skills" / skill / "SKILL.md").split("---\n")[1]
+        return dict(line.split(": ", 1) for line in header.splitlines())
+
+    def test_an_old_command_shows_the_command_to_type(self):
+        fields = {skill: self.frontmatter(skill) for skill in ("process", "loop-issues", "milestone")}
+        for skill, field in fields.items():
+            self.assertNotEqual(field.get("user-invocable"), "false", f"{skill} can no longer be typed")
+        self.assertNotEqual(fields["process"].get("disable-model-invocation"), "true",
+                            "the milestone command can no longer load the loop")
+
+        text = L.read_text(SKILL / "SKILL.md")
+        headings = [title.split(" — ")[0] for title in re.findall(r"^## (.+)$", text, re.M)]
+        self.assertIn("Start", headings)
+        self.assertLess(headings.index("Start"), headings.index("Step 0"))
+        start = " ".join("\n".join(L.section(text, "Start")).split())
+        self.assertIn(self.MILESTONE, start)
+        self.assertRegex(start, r"bypass\w* of § Agents", "§ Start stops a direct fix once the skill is loaded")
+        for skill in ("process", "loop-issues"):
+            self.assertIn(self.MILESTONE, fields[skill]["description"], skill)
+        self.assertIn("15 lines", fields["process"]["description"])
+        for name in ("skills/loop-issues/SKILL.md", "agents/loop-orchestrator.md"):
+            self.assertIn("§ Start", L.read_text(PLUGIN / name), name)
+
+    def test_a_run_leaves_to_the_user_what_is_theirs(self):
+        text = L.read_text(SKILL / "SKILL.md")
+        verify = ".claude/skills/verify/SKILL.md"
+        for path in (SKILL / "SKILL.md", PLUGIN / verify, PLUGIN / "templates" / "project" / verify):
+            self.assertNotRegex(L.read_text(path), r"(?i)\bslot[\s-]+0\b", str(path))
+
+        creating = [block for block in re.split(r"\n\s*\n", text) if "skillead:issue-publisher" in block]
+        self.assertEqual(len(creating), 1, "the audit alone creates issues")
+        self.assertIn("**Registry and audit.**", creating[0])
+
+        red = re.search(r"^- \*\*Red default branch\*\*.*?(?=^- \*\*|^## )", text, re.M | re.S)
+        self.assertIsNotNone(red, "no bullet on a red default branch")
+        self.assertIn("patch milestone", " ".join(red[0].split()))
+
+        milestone = " ".join("\n".join(L.section(text, "Milestone")).split())
+        selection = milestone.split(" 4. **Selection**")[1].split(" 5. **")[0]
+        reason = re.search(r"`skip: #<n> — its PR is open, <url>([^`]*)`", selection)
+        self.assertIsNotNone(reason, "the skip line of an open PR has no link")
+        for action in ("merge it", "close it"):
+            self.assertIn(action, reason[1])
+
+        end = milestone.split(" 8. **End**")[1]
+        for limit in ("never merges the main PR", "in autonomous mode too", "never changes an issue's milestone"):
+            self.assertIn(limit, end)
+
+    def test_an_issue_is_created_in_its_milestone_in_one_call(self):
+        text = L.read_text(PLUGIN / "skills" / "issue" / "RECON.md")
+        table = [[cell.strip() for cell in line.strip().strip("|").split(" | ")]
+                 for line in text.splitlines() if line.startswith("| ")]
+        rows = [row for row in table if re.match(r"create\b.*\bin a milestone", row[0])]
+        self.assertEqual(len(rows), 1, "no single row creates an issue in a milestone")
+        cells = dict(zip((title.split(" ")[0] for title in table[0]), rows[0]))
+        self.assertIn("--milestone", cells["GitHub"])
+        self.assertIn("milestone_id=", cells["GitLab"])
+        self.assertNotRegex(cells["Plombir"], r"--milestone|milestone_id")
+        self.assertNotRegex(text, r"gh issue edit|-X PUT")
 
 
 class SectionReferences(unittest.TestCase):

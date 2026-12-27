@@ -251,7 +251,8 @@ verdict included.
    `PRESENTATION.md`, embed the returned markdown at the placement ship.md marks.
    THEN `skillead slot qa-down <report-dir>/qa-stack.md`: exit 2 names a
    port still held, written in `deliver.md`.
-7. Open the MR `<integration>` → `<default>` (push nothing: its head
+7. Open the MR `<integration>` → `<default>`, or rewrite the title and
+   text of the one a former closing left open (push nothing: its head
    is the sha `close` certified), title `loop <date>: <k> lots`, body
    per `PRESENTATION.md`: one section per lot (its MR, its
    `mr-description.md` summary, `closes #<n>`), the `## Changed

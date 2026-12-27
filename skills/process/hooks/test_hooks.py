@@ -727,6 +727,11 @@ class State(HookCase):
                  (("mode: drain", f"slot 1: #4 build 1 loop-builder since {iso(-60)} — {self.tmp}/r4",
                    "slot 2: free"), "deny", "draining"),
                  (("mode: drain", "slot 1: free", "slot 2: free"), "deny", "drained"),
+                 (("mode: drain", "slot 1: free", "queued: #4 !12 ab12cd3 — /r/4"), "deny", "draining"),
+                 (("mode: drain", "slot 1: free",
+                   f"queued: #4 !12 ab12cd3 merge skillead:loop-mechanic since {iso(-60)} — {self.tmp}/r4"),
+                  "deny", "draining"),
+                 (("mode: drain", "slot 1: free", "held: contract #4 — 2 GB free"), "deny", "draining"),
                  (("slot 1: free",), "pass", "")]
         for lines, want, reason in cases:
             self.expect(want, self.script, args=["tick", self.state(*lines)])

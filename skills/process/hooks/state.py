@@ -135,7 +135,7 @@ def tick(state):
         if L.parse_iso(until) > now:
             raise L.Refuse(f"paused until {until}")
     elif mode == "drain":
-        if any(re.match(r"(slot [0-9]+: |held: )#", l) for l in out):
+        if any(re.match(r"(slot [0-9]+: |queued: |held: contract )#", l) for l in out):
             raise L.Refuse("draining")
         raise L.Refuse("drained")
 

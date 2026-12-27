@@ -134,19 +134,32 @@ edits or accepts in chat; apply edits to the draft file without
 re-scoping what was accepted, then print the amended draft in full and
 wait for the user's go again. Nothing is created before this go.
 
+**Milestone**, on GitHub and GitLab only. With the draft or drafts, ask one
+question for all of them: which open milestone do they go in? The choices:
+each open milestone of the recon report, a new one (the user gives or
+accepts its title), or "none for now": the loop does not take an issue until
+it is in a milestone. The recon could not list them → say why; the user can
+still name one. The user already named an open milestone → no question; the
+name is not in the list → say so and ask. A go that leaves the question
+open → ask for the milestone alone, and create nothing before the answer. A
+new milestone is created only once the user has accepted its title.
+
 ### 4. Publish — opus, one agent
 
 Spawn ONE publisher (`subagent_type: "issue-publisher"`, never with
 `model`: the issue-creation hook lets only that type create on guarded
 repositories) with the draft paths, the cache
-path, and `RECON.md` (path — its § Forge commands). It creates in
+path, `RECON.md` (path — its § Forge commands), and the milestone's title,
+with "create it" when the user agreed to a new one, or "no milestone". It
+creates in
 dependency order from the files, substitutes each `#{<slug>}` in the
 draft file with the number the forge returned, links dependents (blocked-by), always adds
 the `ready-for-agent` label when the project has it, and ends
 `CREATED <url> [<url> …]` (`#<n> on <address>` for an issue without a
-link) or `PUBLISH-FAILED <path>`, a file that gives the reason and the
-issues already created. Print the URLs in dependency order, or that
-file. You never call the forge: the body leaves the
+link) or `PUBLISH-FAILED <path>`, a file that gives the reason, what to do,
+and the milestone and the issues already created. Print the URLs in
+dependency order, or that file: nothing is retried, with or without the
+milestone, before the user says so. You never call the forge: the body leaves the
 reviewer once, as the file.
 
 ## Body template
