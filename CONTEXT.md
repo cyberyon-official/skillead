@@ -99,7 +99,7 @@ What `/skillead:setup` configures a new project for: `web` (interface in a brows
 The model family a role pins in its `model:` field: `opus` or `sonnet`, never a version. Tiers rank sonnet < opus < fable. Claude Code runs the newest model of the tier, or the model the **Profile** declares for the role, and the loop passes a session of the pin's tier or a higher one; on Copilot no tier is enforced: the model the user set runs, or the one Copilot selects.
 
 **Floor**:
-The oldest Claude model version (`claude-…`) the loop runs on, on both platforms. It is `FLOOR` in the `state model` hook, the one place a version is written.
+The oldest Claude model version (`claude-…`) the loop runs on, on both platforms. It is `FLOOR` in the `state model` hook, the one place a model version is written.
 
 ### Forges
 
@@ -113,6 +113,12 @@ The Plombir instance whose address and access token the user declares once, outs
 
 **Packaging**:
 What one platform (Claude Code, GitHub Copilot CLI) reads to install skillead: its manifest and its platform-specific files. It points to the shared skills and agents and never holds a copy.
+
+**Version**:
+The plugin's number, `major.minor.patch`, held by the Claude Code manifest. Only a **Release** changes it.
+
+**Release**:
+The maintainer's gesture that checks `main`, raises the **Version**, tags it and publishes it with notes. Users receive only that.
 
 ## Relationships
 

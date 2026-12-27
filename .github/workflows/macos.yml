@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # the ADR guard reads the history
+          fetch-depth: 0  # the ADR and version guards need history and tags
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
