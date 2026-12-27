@@ -32,8 +32,9 @@ Read the issue, then `CLAUDE.md`/`AGENTS.md`, `CONTEXT.md`,
 issue touches (`CODING_STANDARDS.md` → per-area guides when present):
 guides are disclosed by pointer, never preloaded. Read code with `git grep` and `sed -n` ranges.
 Load `skillead:quality-bar` and `skillead:ponytail`.
-Remove `tests.md`, `lot-tests.log`, every `dispute-*.md` and their `.done`
-from `<report-dir>`: a former attempt left them, its branch is gone.
+Remove `tests.md`, `lot-tests.log`, every `dispute-*.md`, `slice-*.md`,
+`pack-*.md`, `review-*.md`, `ship-*.md` and their `.done` from
+`<report-dir>`: a former attempt left them, its branch is gone.
 Write `<report-dir>/contract.md`:
 
 - `Need` — one line per acceptance criterion, `- N<k> — <what a
@@ -41,7 +42,9 @@ Write `<report-dir>/contract.md`:
   composition root", "tested without a socket") is read as its
   observable effect; write the reduction. NEEDS-CLARIFICATION only
   for a product decision the issue leaves open or a dependency
-  neither merged nor MR-covered; post the questions on the issue
+  neither merged nor MR-covered (Step 0 facts say "milestone run" → one
+  in neither `<integration>` nor the default branch, open PR or not,
+  named `blocked by #<m>`); post the questions on the issue
   first. A criterion only a per-lot e2e stack would prove → partial
   lot `refs #<n>`, the criterion left open on the issue.
   Every acceptance criterion and every constraint the issue states
@@ -123,7 +126,8 @@ Write `<report-dir>/contract.md`:
   which comes back 11 to 22 h later.
 - `Stack` (`<base>` when a dependency has an open MR, draft mode
   only; autonomous never stacks: `blocked by #<m>`, and the
-  orchestrator re-queues the lot), `Mesure` (hot
+  orchestrator re-queues the lot; a milestone run never stacks, in
+  either mode: `Need` above), `Mesure` (hot
   path + bar, or `none`),
   `Risques` (convention deleted, ADR bent, issue line lifted with the
   refuting grep; a change of who holds or reads a right or scope names
@@ -242,8 +246,8 @@ pre-existing finding is a `## Unpaid findings` line.
 
 A `BLOCKED` report in your prompt that names a conflict: `git fetch origin
 <base>`, then (separate command) rebase onto `origin/<base>` (a `#closing`
-lot never rebases: fetch and merge `origin/<default>` for the conflict of
-`close.md`, `origin/<base>` for a later one) and resolve every file it names, test files included, keeping
+lot never rebases: fetch and merge the branch `close.md` names for its
+conflict, `origin/<base>` for a later one) and resolve every file it names, test files included, keeping
 what both sides meant. This is the only case where you change a test; the
 Navigator judges the result after you.
 

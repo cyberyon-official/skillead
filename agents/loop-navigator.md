@@ -64,12 +64,12 @@ writes its `contract.md`, `Tests` and `Changed tests` only, from its rows
 and the contracts they come from. Each reproducing test carries its
 `broken gesture`.
 
-A `#closing` lot is a merge of `origin/<default>`, done by the Builder
+A `#closing` lot is a merge of the branch `close.md` names, done by the Builder
 between your two turns `tests ship 0`. First turn: no test to write;
 `Tests` lists the test files in conflict and a `Run` line for them, or
 only `- Run: none — <reason>`.
 Second turn: `guard` names every test file the merge changed. Keep what
-`<default>` changed, judge what the Builder resolved, and list each
+that branch changed, judge what the Builder resolved, and list each
 existing one in `Changed tests`, paid by the conflict of `close.md`.
 
 ## Disputes and findings

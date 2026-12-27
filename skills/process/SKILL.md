@@ -112,13 +112,26 @@ issue; or the user writes "hors loop" — say back what it costs (no
 contract, no review, no cap) and wait for the confirmation.
 
 Invoking this skill authorizes commits, pushes and draft MRs;
-merging needs autonomous mode.
+merging needs autonomous mode, or a milestone run (§ Milestone, rule 7).
 
 ## Step 0 — Discover the project (once)
 
 Rebuilt each run from this skill and the repo, never copied from a
 previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scripts,
-`Makefile`, `justfile`):
+`Makefile`, `justfile`).
+
+**Which run.** `/skillead:milestone` → § Milestone, rule 1, right after the
+Forge facts. `/skillead:process` takes issues, a label, a theme or a lot,
+never a milestone. Its argument says it is a milestone, or is none of those
+four and `skillead check milestone <gh|glab> <project> '<name>'` finds it,
+even several times or without an open issue → no lot starts: one message, a
+milestone has its own command, with the `/skillead:milestone <name>` to
+type. The two commands share slot 1. Before anything else is written,
+`/skillead:milestone` reads the `state.md` that `/skillead:process` would
+resume and those of the other milestones, `/skillead:process` those of the
+milestones (`<repo>-milestone-*`): a lot in a slot there → nothing starts,
+one message names that run and the command that resumes it (for a
+milestone, with its name as the facts of that run hold it).
 
 - **Forge** — `git rev-parse --show-toplevel` → `<main-repo>`;
   `git remote get-url origin` → forge + project path. GitLab →
@@ -155,9 +168,11 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
 - **Mode** — `loop-issues: automerge` documented in the repo →
   **autonomous** (labels, merges into `<integration>`, the closing
   MR merged once green); else **draft**: never write queue labels,
-  never merge, every MR opens as a draft.
+  never merge, every MR opens as a draft. A milestone run: § Milestone,
+  rules 7 and 8.
 - **Integration branch** — `<integration>` = the `integration:` line
-  of `state.md`; none → `loop/<UTC date>`, written there. Named here,
+  of `state.md`; none → `loop/<UTC date>`, written there (a milestone
+  run: § Milestone, rule 2). Named here,
   pushed only before a `contract` spawn (§ The loop): a run that
   starts no issue creates no branch. Every
   lot builds on it and its MR targets it (`<base>` below means
@@ -253,8 +268,8 @@ previous run's Step 0 — repo docs/config only (CLAUDE.md, `package.json` scrip
 tick <state.md>`: it marks 🐢 every phase over its budget, then
 reads the mode. Exit 2 `paused until <time>` → no spawn at all;
 `draining` → phases of lots in flight only, no new lot; `drained` →
-the closing when `state.md` holds `integrated:` lines (§ Closing), else
-the loop stops like the disk stop below, `stopped: drained`. Exit 1
+the closing when `state.md` holds `integrated:` lines (§ Closing; a
+milestone run: § Milestone, rule 8), else the loop stops like the disk stop below, `stopped: drained`. Exit 1
 (an unreadable time) → one line `🐢 <its stderr>`, stop. The
 pause ends by itself: past its time, the next tick passes and the
 lots resume at their phase.
@@ -293,7 +308,8 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    stop the selection, nobody skipped, one line `🐢 #<n> not started —
    <its stderr>`.
 
-   **Paths.** An issue named in the invocation arguments comes first,
+   **Paths.** A milestone run: § Milestone, rule 4, and none of the paths
+   below; the order stays. An issue named in the invocation arguments comes first,
    and the loop stops after the summary line of the last one started,
    once no named issue is left to check. Refused →
    also one line `⛔ #<n> refused — <its stderr>` in the chat, and it
@@ -354,7 +370,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    |---|---|---|
    | `skillead:loop-builder` `contract` | the FIRST `CONTRACTED` | never the contract: the simplification pass (a) |
    | | `CONTRACTED`, after (a) | the contract checks (b), then the review choice (c) |
-   | | `NEEDS-CLARIFICATION <path>` | on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1). A lot that leaves its slot to wait ends as step 6 says: its `❓` line, its times, its `done:` line. That `❓` line never stops the loop when its dependency is selected next |
+   | | `NEEDS-CLARIFICATION <path>` | a milestone run: § Milestone, rules 4 and 7; else on an open dependency without MR → select that dependency next (refused by step 1 → the lot ends like the autonomous case below, no label written in draft mode); on an undeclared dependency with an open MR (`Stack`) → draft mode stacks on it, autonomous puts the lot back to `ready-for-agent`, frees the slot and adds `#<n> — blocked by #<m>` to the skip list, kept until #m closes (step 1). A lot that leaves its slot to wait ends as step 6 says: its `❓` line, its times, its `done:` line. That `❓` line never stops the loop when its dependency is selected next |
    | `skillead:loop-contract-reviewer`, **one round, never two** (d) | `CONTRACT-OK` | the first turn of slice 1, handed the review path (its `minor` lines amend the contract) |
    | | `CONTRACT-REWORK <path>` | `contract` once more with that path (amends, answers each finding) → the contract checks (b) again → the first turn of slice 1 whatever else that amendment says. The shipper copies the open findings into `pack-1.md` and the code review judges them on the diff |
    | `skillead:loop-navigator` `tests <k>` or `tests ship <r>` | `RED <tests.md>` | the Builder of that step (`build <k>` or `ship <r>`), handed `tests.md` |
@@ -442,7 +458,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    |---|---|
    | a row fails | SendMessage the shipper ONCE with the missing items; still non-conforming → step 5 |
    | cap-hit review | confirm draft + findings comment, never merge, cleanup |
-   | autonomous, every row holds | the lot is `READY` and enters the merge queue below; once merged into `<integration>`, confirm the source branch removed and append `integrated: #<n> !<mr> <report-dir>` to `state.md`. The issue stays open, `picked-by-agent`, until the closing MR merges (only a merge into `<default>` closes it) |
+   | autonomous, or a milestone run (§ Milestone, rule 7), every row holds | the lot is `READY` and enters the merge queue below; once merged into `<integration>`, confirm the source branch removed and append `integrated: #<n> !<mr> <report-dir>` to `state.md`. The issue stays open, `picked-by-agent`, until the closing MR merges (only a merge into `<default>` closes it) |
 
    (e) The forge pipeline does NOT gate the merge (user, 2026-09-22:
    "as long as it passes locally it's fine") — it runs the same trio,
@@ -478,7 +494,8 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    `git worktree list` and the `pg_database` listing showing nothing
    of issue `<n>` left; what remains is named in the summary line.
 
-   **Merge queue** (autonomous; draft mode only on "merge the drafts")
+   **Merge queue** (autonomous; draft mode only on "merge the drafts" or
+   in a milestone run, § Milestone, rule 7)
    — you hold it, FIFO, in `state.md`. A lot enters only once step 4
    is verified: verification happens before the merge task, never
    inside it. It leaves its slot for a `queued: #<n> !<mr> <sha> —
@@ -531,7 +548,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    branch, QA stack, databases). NEEDS-CLARIFICATION:
    autonomous → both labels off + `agent-failed`; draft → skip list.
    Other: autonomous → `ready-for-agent` + `agent-failed`; draft →
-   skip list.
+   skip list. A milestone run: also § Milestone, rule 7.
 
 6. **Relay** — at EVERY transition (phase to phase, verify to queue,
    one issue to the next), the next spawn is in flight BEFORE the
@@ -562,10 +579,111 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    question; anything longer goes to `a-savoir`. (User, 2026-10-15:
    « don't trickle out what happens outside the counter ».)
 
+## Milestone
+
+The run `/skillead:milestone <name>` opens: one milestone, one main PR.
+These rules complete the steps of this skill and win where they differ;
+a run of `/skillead:process` never reads them.
+
+1. **Start** — right after Step 0's Forge facts, before anything that
+   writes, spawns or arms: `skillead check milestone <gh|glab> <project>
+   '<name>'`, the name as ONE quoted argument whatever it holds, left out
+   when empty. Exit 0 → `<key> <title>`, then the `queue:` line. Exit 2,
+   but the facts of a `<repo>-milestone-*` run with a lot in a slot,
+   `held:` or `queued:` hold that same name, as typed or as the title →
+   that run resumes (rule 3), without a list. Else exit 2 or 1 → its
+   message to the user, in their language, and stop. The Step 0 facts keep the name as typed and the
+   title, on a resume too: every message that would name
+   `/skillead:process` names `/skillead:milestone <name as typed>`, the
+   command that goes on after any stop.
+2. **Own state** — `<report-root>` = `<repo>-milestone-<key>`, beside the
+   other report dirs. `<integration>`, when `state.md` names none, =
+   `loop/<UTC date>-<HHMM>-milestone-<key>`; its worktree and its env file
+   are `loop-<UTC date>-<HHMM>-milestone-<key>`, wherever this skill writes
+   `loop-<date>`. `/skillead:process` never uses any of them. The main PR's
+   head is `<integration>-checked`: it is the last PR opened from that
+   head, found on the forge, never stored. An `integrated:` issue is
+   **delivered** once the commit its PR was merged as is an ancestor of the
+   main PR's head commit, both read on the forge; `#closing…` lots do not
+   count.
+3. **Again** — what `state.md` holds decides, in this order:
+   - A lot in a slot (`#closing…` included), `held:` or `queued:` → the
+     same run resumes as in Step 0, its `mode:`, `queue:`, `skip:` and
+     `closing:` lines kept. A `queue:` issue that rule 1's list lacks
+     (without a list: closed on the forge) and that is not `integrated:` →
+     `skip: #<n> — closed or no longer in the milestone`, kept as rule
+     7's; its lot in flight ends by step 5. A `#closing` lot at `close` or `publish`, every
+     `integrated:` issue delivered and the main PR no longer open → the
+     last case of rule 8 in place of its phase. A `#closing` `publish`
+     resumes text only when its report dir has no `qa-handoff.md`, else in
+     full.
+   - Else a new run. Close every open PR from an `agent/` branch to
+     `<integration>` and delete that branch: a former attempt. The main PR
+     is merged or closed → delete what § Closing step 4 deletes after a
+     merge, and `<integration>-checked`; rule 2 names a new branch. It is
+     open, or there was none → `integration:` and `integrated:` stay. Then
+     `mode: run`, `queue:` = rule 1's list minus the `integrated:` issues,
+     and no `skip:`, `closing:` or `stopped:` line.
+   - That `queue:` is empty: every `integrated:` issue is delivered → the
+     main PR already holds everything: say so with its link, and stop.
+     Else → the closing.
+4. **Selection** — from `queue:` only: no split-task, red-default or
+   slot-0 path, and an issue the loop creates is not added to it. The check
+   is `skillead check issue <gh|glab> <project> <n> --blockers` with
+   `LOOP_INTEGRATED`. An open PR from a branch `agent/issue-<n>`, or whose
+   text closes the issue → `skip: #<n> — its PR is open, <url>`. No lot is
+   ever stacked: the Step 0 facts of every spawn say "milestone run", and a
+   dependency found at contract ends the lot with `skip: #<n> — blocked by
+   #<m>`: it leaves its slot as step 6 says and, in autonomous mode, goes
+   back to `ready-for-agent`. That line alone is judged again in the same
+   run: it goes once #m is closed or `integrated:`. #m already closed when
+   the lot ends → `skip: #<n> — needs #<m>, closed without its code here`,
+   kept. #m is selected next only when it is in `queue:`.
+5. **Issue file** — `issue.md` also holds the issue's comments by people
+   who can write to the project, since phases never read the forge.
+   GitHub: `gh api repos/<project>/collaborators/<login>/permission` says
+   `admin` or `write`. GitLab: `glab api
+   projects/<project>/members/all/<user id>` gives an `access_level` of 30
+   or more. Any other answer → the comment is left out.
+6. **Up to date** — before each `contract` spawn, once `<integration>` is
+   on origin and no `queued:` head is running (both use the integration
+   worktree, one at a time): `git fetch origin`, then `origin/<default>` or
+   an existing `origin/<integration>-checked` is not its ancestor → ONE
+   `skillead:loop-mechanic` merges them into it in the integration worktree
+   and pushes. A conflict → it aborts the merge, writes the branch and the
+   files in conflict to `<report-root>/closing/close.md`, and the lot
+   `#closing` of § Closing step 1 resolves it before the `contract`.
+7. **Merge** — in draft mode too, a lot whose step 4 holds enters the merge
+   queue; in draft mode, the head's Mechanic first marks its PR ready, since
+   a forge refuses to merge a draft, and a lot back from the queue keeps its
+   PR ready (step 4's row on the MR then holds). A lot that ends
+   otherwise, in either mode → `skip: #<n> — <reason>`, kept when the skip
+   lines are rewritten: the issue is not selected again in this run (rule
+   4's `blocked by` line excepted). Step 5 also deletes the remote
+   `agent/issue-<n>`.
+8. **End** — no lot is in a slot, `held:` or `queued:`, and a selection
+   that has just rewritten the skip lines leaves each `queue:` issue with
+   its `integrated:` or `skip:` line (never one stopped by exit 1). The user
+   ends the run earlier (« close the loop », « drain », « finish the lots in
+   flight ») → that selection still runs once those lots have left, and each
+   issue it would start gets `skip: #<n> — not started, the run was closed`
+   instead. Then:
+   - an `integrated:` issue is not delivered → the closing;
+   - else, the main PR is open → ONE `skillead:loop-shipper` `publish`, as
+     lot `#closing` in a new report dir: its step 7 alone, text only,
+     handed what § Closing step 1 hands over;
+   - else → no closing and no main PR.
+
+   The loop never merges the main PR, never changes an issue's milestone,
+   and keeps `integration:` and `integrated:`. Then drop `closing:`, free
+   slot 1 as § Closing step 4 does, and stop as `drained`. One last message
+   gives the main PR, when there is one, and `#<n> — <reason>` for each
+   issue left out.
+
 ## Closing
 
 The user's « close the loop » (in any language), or step 1 at the
-end of the queue, sets `mode: drain`
+end of the queue (a milestone run: § Milestone, rule 8), sets `mode: drain`
 and `closing: asked` in `state.md`. Once `tick` reads `drained`, the
 closing holds slot 1 as lot `#closing` (`slot 1: #closing <phase>
 <agent> since <time> — <report-root>/closing`), so `tick` reads
@@ -575,19 +693,22 @@ below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
 
 1. ONE `skillead:loop-shipper` `close` (SHIPPER.md) on
    `<worktrees dir>/loop-<date>`, handed the `integrated:` lines and
-   the slot count N (the `slot k:` lines of `state.md`) →
+   the slot count N (the `slot k:` lines of `state.md`), and in a
+   milestone run the words "milestone run", the mode, the milestone's
+   title, the `skip:` lines and the branch `<integration>-checked` →
    `QA-READY <qa-handoff.md>` (`ci/check` then the touched e2e specs
    ① ② green, SHIPPER.md § close; QA stack up), `DELIVERED`
    (no Breaker map: straight to 4) or `BLOCKED <close.md>` (each red with
-   the lot whose merge first reddens it; a conflict with `<default>`
-   → lot `#closing`, branch `agent/closing` from `origin/<integration>`,
+   the lot whose merge first reddens it; a conflict with the
+   branch it merges → lot `#closing`, branch `agent/closing` from `origin/<integration>`,
    at step 3, handed close.md: `tests ship 0` (worktree and contract),
    `ship 0` (the merge), `tests ship 0` again (the merged tests; `RED` →
    `ship 0` once more), then `pack 1`. Its merge commit is never rebased
    or squashed, by the merge of its MR either: the next `close` would meet
    the same conflict).
 2. `QA-READY` → ONE `skillead:loop-qa` with the handoff → verdict path →
-   `skillead:loop-shipper` `publish` with it.
+   `skillead:loop-shipper` `publish` with it, and in a milestone run what
+   step 1 handed over.
 3. Reds or a NO-GO → fix lots IN PARALLEL, one per group of specs
    (a Rust red: per crate; a NO-GO: per lot section), `#closing-fix-<k>`,
    each at `tests ship 0`, then `ship 0` (so `pack 1` and a full first
@@ -604,7 +725,12 @@ below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
    reaches `<integration>` outside that path. No cap on `close`
    passes: the closing runs until GO (user, 2026-10-21).
 4. `publish` → `DELIVERED` with the MR `<integration>` → `<default>`
-   (a NO-GO → `BLOCKED`, step 3).
+   (a NO-GO → `BLOCKED`, step 3). In a milestone run, a `BLOCKED` of
+   `close` or `publish` on a push refused because the main PR has a new
+   commit → step 1 again, never a fix lot; refused for another reason → a
+   brake (§ Slowness is yours).
+   A milestone run → nothing is merged or deleted; after the summary line
+   below, the end of § Milestone, rule 8, then the stop.
    Autonomous → ONE `skillead:loop-mechanic`: `skillead merge_gate <closing
    report-dir> origin/<default> <head sha> <Frontend app dirs>`,
    then the certifying status green on that sha (`close` ran the
@@ -618,7 +744,9 @@ below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
    report dir of the `integrated:` and `done:` lines once, `#closing…`
    lots left out, run before those lines go. A `done:` line without a
    report dir, whose issue has no `integrated:` line → `#<n>: times
-   incomplete`. The times never go in the MR.
+   incomplete`. The times never go in the MR. Last, in every run,
+   `slot 1: free`, and the loop stops as `drained`: a `#closing` line left
+   there would make the next start resume a finished run.
 
 ## Slowness is yours
 
@@ -680,11 +808,13 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
   (`blocked by #<m>` in the body) is skipped at selection in both
   modes (step 1) until #m closes. Draft mode: an undeclared one
   found at contract stacks on it (step 3).
+  A milestone run: § Milestone, rule 4.
   Autonomous: never stacks; an undeclared one is waited for at
   selection too (`blocked by #<m>`, step 1) until it merges, then
   the lot builds on `<integration>`.
 - Never push to the default branch; only the closing MR merges into
-  it, never with the certifying gate (or the trio) red, on a sha it
+  it (in a milestone run, by the user alone: § Milestone, rule 8),
+  never with the certifying gate (or the trio) red, on a sha it
   did not certify, or without QA GO. Into `<integration>`, only the
   merge queue head merges, after its check, and never a lot with
   comply beyond listed FPs, an unpaid shape or a review not
