@@ -148,7 +148,7 @@ def model(state, serving):
         L.append_line(state, f"stopped: model — serving {serving}, floor {floor}")
         raise L.Refuse(f"model — serving {serving}, floor {floor}")
     if os.environ.get("COPILOT_AGENT_SESSION_ID"):
-        return  # on Copilot the user picks the model, any tier
+        return  # no tier is enforced on Copilot
     pinned = ""
     candidates = [L.PLUGIN_ROOT / "agents" / "loop-orchestrator.md",
                   L.claude_home() / "agents" / "loop-orchestrator.md"]
