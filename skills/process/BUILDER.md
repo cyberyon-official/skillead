@@ -170,15 +170,15 @@ You post nothing on the forge: the orchestrator does.
   [ -d "$wt" ] || git worktree add -q --detach "$wt" origin/<integration>
   case "$wt" in */<repo>-worktrees/slot-[0-9]*) ;; *) echo "refused: wt=$wt"; exit 1;; esac
   [ -d "$wt" ] && [ "$(git -C "$wt" rev-parse --show-toplevel)" != "$(git rev-parse --show-toplevel)" ] || exit 1
-  git -C "$wt" reset -q --hard && git -C "$wt" clean -fdq && git -C "$wt" switch -q -C agent/issue-<n> origin/<integration>
+  git -C "$wt" reset -q --hard && git -C "$wt" clean -fdq && git -C "$wt" switch -q --detach origin/<integration>
   ```
   Each line runs as its own command; a failed `fetch` stops here (rerun
   it, sandbox disabled on an ssh refusal), never the next line. `reset
   --hard` and `clean` run only in a slot worktree: in the main checkout
   they deleted every untracked file (2026-10-19).
-  Stacked → `origin/<base>`; split → branch suffix `-t<k>`; a
-  `#closing` or `#closing-fix-<k>` lot → branch `agent/closing` or
-  `agent/closing-fix-<k>`. Wire it, with
+  Stacked → `origin/<base>`. The worktree stays detached: never create,
+  reset or delete a local branch, one named `issues/…` is a person's.
+  `deliver` creates the lot's branch on the forge. Wire it, with
   `CARGO_TARGET_DIR` unset (mbx manages the target). The slot's env
   is injected into every command that names or runs from the
   worktree (SKILL.md Step 0, slot env hook): never re-source it, write
@@ -268,8 +268,8 @@ Navigator judges the result after you.
 
 A lot back from the merge queue (your prompt says so) left its worktree:
 first run the recipe of § build in the slot of your prompt, fetching the
-lot's pushed branch and with `origin/<that branch>` in place of
-`origin/<integration>`, which would erase the lot's commits.
+lot's branch your prompt names and with `origin/<the lot's branch>` in place
+of `origin/<integration>`, which would erase the lot's commits.
 
 Read `pack-<r>.md` (§ Gates, § Comply) and `review-<r>.md` handed in
 your prompt. Fix every finding that removes or corrects code, `nit`

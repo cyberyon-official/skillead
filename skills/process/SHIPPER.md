@@ -57,7 +57,9 @@ added lines.
 
 **A `BLOCKED` names who answers**, here and at `deliver`: `For: Navigator`
 when the fix is in a test file or in `Changed tests`, `For: Builder` for
-anything else, `For: both` for a conflict that names a test file.
+anything else, `For: both` for a conflict that names a test file. One that
+quotes `skillead branch` has no `For:` line, since no agent answers it,
+except a `git push:` that failed twice: `For: Builder`.
 
 **A `#closing` lot keeps its merge commit**, here and at `deliver`: where
 a step says rebase, merge `origin/<base>`; where it says squash, do
@@ -134,7 +136,11 @@ below is `deliver-<k>.md`, k = the attempt, never rewritten. Then:
    than one → `pack` step 0 (fetch, rebase), then squash. No gate, no QA here (user,
    2026-10-15): the merge queue checks the merge
    result, the closing runs the full gates and one QA for every lot.
-3. Push `agent/issue-<n>`, open the MR on `<base>`, title `(closes
+3. `cd <worktree> && skillead branch push <the lot's branch>`, the one your
+   prompt names. Exit 1 whose stderr starts with `git push:` → the same call
+   once more. Any exit 1 or 2 left → `BLOCKED` quoting its exit code and its
+   stderr, never another way to push. Open the MR on `<base>`, that branch named as
+   its head (the worktree is detached), title `(closes
    #<n>)`, body = `mr-description.md`, DRAFT in draft mode; `## Not
    converged` present → title prefix `[review not converged]`, its
    lines posted as ONE MR comment. Read the pipeline once; red →
@@ -152,8 +158,9 @@ and the `integrated:` lines (issue, MR, report dir of each lot).
    origin/<default>`; a new commit → `git push origin
    HEAD:refs/heads/<integration>`; a conflict → `git merge --abort`,
    `BLOCKED <close.md>` naming the branch and the files. In a milestone
-   run, an existing `origin/<integration>-checked` is merged the same way,
-   before the gates.
+   run whose main PR your prompt names, an existing
+   `origin/<integration>-checked` is merged the same way, before the gates;
+   "none" → never merge it: a branch of that name is not the run's.
 2. Gates: Step 0 names a certifying gate script → run THAT script on
    this sha (it posts the status the closing merge needs); none → the
    workspace check + lint (Rust: `cargo check` and `clippy
@@ -253,10 +260,11 @@ verdict included.
    first error lines, and `inherited` when the same job is red on
    `<default>`.
    **A milestone run** (your prompt says so): this replaces the head and the
-   title above, and completes the text. `git push origin <certified
-   sha>:refs/heads/<integration>-checked`, never forced; refused →
-   `BLOCKED <deliver.md>` quoting the refusal. An open PR from that head to
-   `<default>` → rewrite its title and text; none → open it, DRAFT in draft
+   title above, and completes the text. `skillead branch push
+   <integration>-checked <certified sha>`, a failure handled as at `deliver`
+   step 3, with `BLOCKED <deliver.md>`. The main PR
+   your prompt names is still open → rewrite its title and text; else open
+   one from that head to `<default>`, DRAFT in draft
    mode, ready in autonomous mode. Title `milestone <title>: <k> issues`.
    Text: the milestone, then one section per `integrated:` issue as above
    (`#closing…` lots, and issues whose merge the head of a merged main PR
@@ -264,9 +272,9 @@ verdict included.
    with `refs #<n>` in place of `closes #<n>` when that lot's own PR says
    `refs`, then `## Left out`, one `#<n> — <reason>` per `skip:` line, never
    with a closing keyword, then the `## Changed tests` and the inherited
-   reds. Text only (your prompt says so) → no push: in the open PR, rewrite
+   reds. Text only (your prompt says so) → no push: in the main PR, rewrite
    the `## Left out` section alone, added when missing; its title and the
-   rest of its text stay word for word. No open PR → open none, say so in
+   rest of its text stay word for word. It is no longer open → open none, say so in
    `deliver.md`.
 8. Report `<report-dir>/deliver.md`: MR URL, gates, QA verdict,
    captures, pipeline state. End: `DELIVERED <deliver.md>`.
