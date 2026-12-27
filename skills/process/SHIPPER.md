@@ -101,7 +101,7 @@ Round `r ≥ 2`, before step 3: `git diff <pack-<r-1> sha>..HEAD >
    equivalent: `core.hooksPath=/dev/null`, a per-file `comply.toml`
    that silences a rule, a `comply-ignore`. A finding the branch
    cannot pay is a `BLOCKED`, never a bypass.
-4. Pack = TWO files: `pack-<r>.md` (issue body, contract, `tests.md`
+4. Pack = TWO files: `pack-<r>.md` (`issue.md`, contract, `tests.md`
    when it exists, slice notes (`ship-0.md` on a `#closing…` lot),
    changed-file list, `## Skills` copied from the slice notes, or from
    `tests.md` when there is none (`<skill> — <trigger> — <decision it changed>`), `## Gates` one
@@ -151,7 +151,9 @@ and the `integrated:` lines (issue, MR, report dir of each lot).
    --detach origin/<integration> && git merge --no-edit
    origin/<default>`; a new commit → `git push origin
    HEAD:refs/heads/<integration>`; a conflict → `git merge --abort`,
-   `BLOCKED <close.md>` naming the files.
+   `BLOCKED <close.md>` naming the branch and the files. In a milestone
+   run, an existing `origin/<integration>-checked` is merged the same way,
+   before the gates.
 2. Gates: Step 0 names a certifying gate script → run THAT script on
    this sha (it posts the status the closing merge needs); none → the
    workspace check + lint (Rust: `cargo check` and `clippy
@@ -171,7 +173,8 @@ and the `integrated:` lines (issue, MR, report dir of each lot).
    lists each failure with the lot whose merge first reddens it
    (the failing test alone, bisected over `git rev-list
    --first-parent --reverse origin/<default>..HEAD`; the
-   `origin/<default>` merge → `#closing`).
+   `origin/<default>` or `origin/<integration>-checked` merge →
+   `#closing`).
    Then, whatever the gates' verdict, the e2e specs the loop touched
    (`git diff --name-only origin/<default>...origin/<integration> --
    <e2e dir>`, specs only; none → skip) on this sha, by Step 0's e2e
@@ -249,6 +252,22 @@ verdict included.
    Read the pipeline once; red → `deliver.md` names the job and its
    first error lines, and `inherited` when the same job is red on
    `<default>`.
+   **A milestone run** (your prompt says so): this replaces the head and the
+   title above, and completes the text. `git push origin <certified
+   sha>:refs/heads/<integration>-checked`, never forced; refused →
+   `BLOCKED <deliver.md>` quoting the refusal. An open PR from that head to
+   `<default>` → rewrite its title and text; none → open it, DRAFT in draft
+   mode, ready in autonomous mode. Title `milestone <title>: <k> issues`.
+   Text: the milestone, then one section per `integrated:` issue as above
+   (`#closing…` lots, and issues whose merge the head of a merged main PR
+   already holds, neither counted nor closed),
+   with `refs #<n>` in place of `closes #<n>` when that lot's own PR says
+   `refs`, then `## Left out`, one `#<n> — <reason>` per `skip:` line, never
+   with a closing keyword, then the `## Changed tests` and the inherited
+   reds. Text only (your prompt says so) → no push: in the open PR, rewrite
+   the `## Left out` section alone, added when missing; its title and the
+   rest of its text stay word for word. No open PR → open none, say so in
+   `deliver.md`.
 8. Report `<report-dir>/deliver.md`: MR URL, gates, QA verdict,
    captures, pipeline state. End: `DELIVERED <deliver.md>`.
 

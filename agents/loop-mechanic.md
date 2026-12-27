@@ -19,7 +19,8 @@ exactly as stated. Hard limits:
   head's merge.
 - Edit only inside the worktree; never commit unless the task says so,
   never push — except
-  the queue head's merge command (`SKILL.md` § Merge queue) and the
+  the queue head's merge command (`SKILL.md` § Merge queue), the update of
+  a milestone's branch (§ Milestone, rule 6: a push, no gate) and the
   closing merge (§ Closing), the only ones allowed to merge: merge only on
   green gates, pinned on the checked sha
   (`sha=` / `--match-head-commit`), with the project's merge method;

@@ -76,8 +76,8 @@ $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 
 | Platform | Skills | Needs |
 |---|---|---|
-| Claude Code | `setup`, `issue`, `process`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `setup`, `issue`, `process`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue` and `process`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) and Python ≥ 3.10 instead. For `setup`, for `process`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa` and `process` on a web UI, the `chrome-devtools` MCP server. |
+| Claude Code | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
+| GitHub Copilot CLI | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, `process` and `milestone`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) and Python ≥ 3.10 instead. For `setup`, for `process` and `milestone`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa`, `process` and `milestone` on a web UI, the `chrome-devtools` MCP server. |
 
 ### Plombir Git
 
@@ -122,11 +122,11 @@ every push:
 
 | On Copilot | What you get instead |
 |---|---|
-| `process` has no watchdog: nothing restarts a loop that went quiet, or one whose pause has ended | Type `continue`. Before you leave it alone, type `/every 20m continue the loop`. |
-| `process` works outside the project folder and runs many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
+| `process` and `milestone` have no watchdog: nothing restarts a loop that went quiet, or one whose pause has ended | Type `continue`. Before you leave it alone, type `/every 20m continue the loop`. |
+| `process` and `milestone` work outside the project folder and run many commands, and Copilot asks before each one you have not allowed | Allow them before you leave it alone: `/allow-all` in the session, or `--allow-tool` and `--add-dir` rules at start. |
 | A role has no limit on its number of turns | The loop still flags a phase that passes its time budget. |
 | `qa` has no `/run` skill to fall back on when the project has no usable launch pack | It asks you how to launch the app. Give the target with the command, or fill in `.claude/skills/verify/SKILL.md`. |
-| `setup`, `qa` and `process` do not start from `copilot -p "/skillead:…"`: Copilot passes the command on as plain text | Type it in a session. |
+| `setup`, `qa`, `process` and `milestone` do not start from `copilot -p "/skillead:…"`: Copilot passes the command on as plain text | Type it in a session. |
 | On Windows, `qa` and its two agents work in PowerShell, not Bash | They adapt the Bash commands of the method. The app itself is launched and stopped through Git Bash. |
 | On Windows, the loop's roles work in PowerShell | They run the loop's Bash commands through Git Bash, where each command gets its slot's environment (`slot-<s>.env`). A command an agent writes in plain PowerShell does not: it uses your default `DATABASE_URL` and `PORT`, so a gate or a QA run could write to your development database. Before you start Copilot, remove from your session and from the project's default `.env` any database address the loop must not touch. |
 | `setup` runs its scripts and reads the template files it compares outside the project folder, and Copilot asks before it looks for a Plombir project, before the dry run, before the write and before it reads those files | Allow them. If you deny the search for a Plombir project, `setup` may ask you for the forge. If you deny the dry run or the write, the generator writes nothing. |
@@ -183,6 +183,7 @@ every push:
 |---|---|
 | `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
 | `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, even one you name. |
+| `/skillead:milestone` | Runs the same loop on the open issues of one milestone and delivers them in one main PR that you merge: see [Run a milestone](#run-a-milestone). |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |
@@ -196,6 +197,44 @@ every push:
 | `bin/skillead` | Runs a plugin script with a real Python 3.10+; on the Bash tool's `PATH` while the plugin is enabled (`skillead state tick <state.md>`) |
 
 `CONTEXT.md` defines the vocabulary the skills share (roles, contract, gates).
+
+## Run a milestone
+
+```
+/skillead:milestone <number or title>
+```
+
+The number is the last one in the milestone's web address, on GitHub or
+GitLab. Without a name, the command lists the open milestones and stops.
+
+- **What it takes**: every open issue the milestone holds when you start,
+  blockers first, with or without `ready-for-agent`. It leaves out an issue
+  with a label starting with `blocked`, one blocked by an issue still open
+  and not delivered in this milestone, and one that already has an open PR.
+- **What you get**: each issue has its own reviewed PR, which the loop
+  merges into the milestone's branch. After the full gates and the QA, one
+  main PR opens to the default branch. It lists the issues delivered and
+  those left out, with the reasons. You merge it: the loop never does.
+- **Draft mode**: with a milestone, the loop merges each finished issue into
+  the milestone's branch and the main PR stays a draft; without one, it
+  merges nothing unless you say "merge the drafts".
+- **An issue is left out**: only it and those that depend on it stop. Answer
+  its question in a comment on the issue, or remove what blocks it, then
+  type the same command again, on the same machine. The loop closes its own
+  unfinished PRs of that milestone and starts those issues over. It reads
+  only the comments of people who can write to the project.
+- **The main PR is still open**: the remaining issues of the milestone join
+  it, after the gates and the QA have run again. Once it is merged or closed,
+  they go into a new one.
+- **The loop was interrupted**: the same command resumes it;
+  `/skillead:process` does not. Neither starts while the other has an issue
+  in progress.
+- **After the merge**: the milestone's branches and its worktree stay. The
+  loop deletes them when you name the milestone again with open issues left
+  in it; otherwise, delete them yourself.
+- **Your own permission rules**: allow `skillead:milestone` and
+  `skillead:process`, which it loads, or an unattended run may stop on a
+  permission prompt.
 
 ## Start a project
 

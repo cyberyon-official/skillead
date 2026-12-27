@@ -18,6 +18,7 @@ import urllib.request
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 sys.dont_write_bytecode = True
 HOOKS = Path(__file__).resolve().parent
@@ -321,6 +322,110 @@ class CheckIssue(HookCase):
                 with cli:
                     self.assertEqual(self.call(check.check_issue, forge, "g/p", "1", []), want, (forge, reason))
                 self.assertIn(reason, self.reason)
+
+    def test_blockers_are_judged_without_the_template(self):
+        self.forge["1"] = {"body": "free text", "open": True}
+        self.forge["2"] = {"body": "free text", "open": True, "labels": ["blocked-external"]}
+        self.forge["3"] = {"body": "free text, blocked by #7", "open": True}
+        self.forge["4"] = {"body": "free text, blocked by #70", "open": True}
+        self.forge["7"] = {"body": "free text", "open": True}
+        self.forge["70"] = {"body": "free text", "open": False}
+        self.assertEqual(self.check(1, ["--blockers"]), "pass", self.reason)
+        self.assertEqual(self.check(2, ["--blockers"]), "deny")
+        self.assertIn('"blocked-external"', self.reason)
+        self.assertEqual(self.check(3, ["--blockers"]), "deny")
+        self.assertEqual(self.reason, "blocked by #7")
+        with mock.patch.dict(os.environ, {"LOOP_INTEGRATED": "7"}):
+            self.assertEqual(self.check(3, ["--blockers"]), "pass", self.reason)
+        self.assertEqual(self.check(4, ["--blockers"]), "pass", self.reason)
+
+
+class CheckMilestone(HookCase):
+    """The forge CLI answers one array per page and filters as the forge does."""
+
+    def setUp(self):
+        super().setUp()
+        self.milestones, self.issues = [], []
+        self.broken = {}  # list name → (exit code, stdout, stderr) of a failing call
+        cli = mock.patch.object(subprocess, "run", self.forge_cli)
+        cli.start()
+        self.addCleanup(cli.stop)
+
+    def forge_cli(self, argv, **_):
+        forge, _, request = argv
+        address = urlsplit(request)
+        asked = {k: v[0] for k, v in parse_qs(address.query).items()}
+        name = address.path.rsplit("/", 1)[-1]
+        if name in self.broken:
+            return subprocess.CompletedProcess(argv, *self.broken[name])
+        shown = [e for e in getattr(self, name) if asked.get("state", e["state"]) == e["state"]]
+        if name == "issues":
+            field = "number" if forge == "gh" else "title"
+            shown = [e for e in shown if str(e["milestone"][field]) == asked["milestone"]]
+        elif forge == "glab" and asked.get("include_ancestors") != "true":
+            shown = [e for e in shown if "group_id" not in e]
+        size, page = int(asked.get("per_page", 20)), int(asked.get("page", 1))
+        return subprocess.CompletedProcess(argv, 0, json.dumps(shown[(page - 1) * size:page * size]), "")
+
+    def milestone(self, forge, number, title, state=None, **more):
+        entry = {"number" if forge == "gh" else "iid": number, "id": 9000 + number, "title": title,
+                 "state": state or ("open" if forge == "gh" else "active"), **more}
+        self.milestones.append(entry)
+        return entry
+
+    def issue(self, forge, n, milestone, state=None, **more):
+        self.issues.append({"number" if forge == "gh" else "iid": n, "id": 5000 + n, "milestone": milestone,
+                            "state": state or ("open" if forge == "gh" else "opened"), **more})
+
+    def check(self, forge, *name):
+        return self.call(check.check_milestone, forge, "g%2Fp" if forge == "glab" else "g/p", *name)
+
+    def test_every_open_issue_is_queued_on_both_forges(self):
+        for forge, key in (("gh", 7), ("glab", 9007)):
+            self.milestones, self.issues = [], []
+            other = self.milestone(forge, 3, "v1.0", id=7)
+            self.milestone(forge, 5, "7", state="closed")
+            named = self.milestone(forge, 7, "R&D: v1.1", group_id=1)
+            queued = [*range(1, 101), *range(201, 221)]
+            for n in range(1, 221):
+                if n in queued:
+                    self.issue(forge, n, named)
+                elif forge == "gh":  # a full page of pull requests
+                    self.issue(forge, n, named, pull_request={"url": "x"})
+            self.issue(forge, 300, named, state="closed")
+            self.issue(forge, 301, other)
+            want = f"{key} R&D: v1.1\nqueue: {' '.join(f'#{n}' for n in queued)}\n"
+            for name in ("7", "R&D: v1.1"):
+                self.assertEqual(self.check(forge, name), "pass", (forge, name, self.reason))
+                self.assertEqual(self.out, want, (forge, name))
+
+    def test_a_name_that_fits_no_single_milestone_lists_the_choices(self):
+        for forge in ("gh", "glab"):
+            self.milestones, self.issues = [], []
+            self.milestone(forge, 7, "v1.1")
+            self.milestone(forge, 8, "Beta")
+            self.milestone(forge, 9, "7")
+            for name, listed in (((), ["7 v1.1", "8 Beta", "9 7"]), (("v1",), ["7 v1.1", "8 Beta", "9 7"]),
+                                 (("7",), ["7 v1.1", "9 7"])):
+                self.assertEqual(self.check(forge, *name), "deny", (forge, name))
+                self.assertEqual(self.reason.splitlines()[1:], listed, (forge, name))
+            self.milestones = []
+            self.milestone(forge, 5, "v1.0", state="closed")
+            self.assertEqual(self.check(forge), "deny", forge)
+            self.assertIn("no open milestone in", self.reason)
+            self.issue(forge, 1, self.milestone(forge, 7, "v1.1"), state="closed")
+            self.assertEqual(self.check(forge, "v1.1"), "deny", forge)
+            self.assertIn("milestone 7 v1.1 has no open issue", self.reason)
+
+    def test_a_forge_error_is_never_an_empty_milestone(self):
+        for forge in ("gh", "glab"):
+            self.milestones, self.issues = [], []
+            self.issue(forge, 1, self.milestone(forge, 7, "v1.1"))
+            for name in ("milestones", "issues"):
+                for answer, reason in (((1, "", "HTTP 502"), "HTTP 502"), ((0, "<html>", ""), "unreadable answer")):
+                    self.broken = {name: answer}
+                    self.assertEqual(self.check(forge, "7"), "error", (forge, name, reason))
+                    self.assertIn(reason, self.reason)
 
 
 class CheckContract(HookCase):
