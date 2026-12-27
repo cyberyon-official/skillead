@@ -119,7 +119,7 @@ with this prompt:
 
 It fires only while you are idle — exactly the dead state it exists
 for — and it IS the empty-queue re-poll: an empty queue never
-deletes it, only a user stop or the disk, model or drained stop
+deletes it, only a user stop or the disk, model, branch or drained stop
 does.
 
 After every spawn, and at every notification, rewrite

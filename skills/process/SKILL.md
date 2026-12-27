@@ -114,6 +114,48 @@ contract, no review, no cap) and wait for the confirmation.
 Invoking this skill authorizes commits, pushes and draft MRs;
 merging needs autonomous mode, or a milestone run (§ Milestone, rule 7).
 
+## Branches
+
+`skillead branch free`, `push` and `delete` judge every branch the loop
+takes, moves or deletes on the forge. A name in `issues/` proves nothing:
+never replace them with a plain push or a forge command. Only
+`<integration>` does without, once its `integration:` line exists.
+
+- **The lot's branch** — a lot is built detached and has no local branch:
+  its first push creates the branch on the forge. A local `issues/…` branch
+  is a person's. The lot's branch is the head branch of its PR once it has
+  one; else the `agent/…` branch of this lot that its slot's worktree is on
+  (`git -C <worktree> branch --show-current`); else `issues/<n>`,
+  `issues/<n>-t<k>` for task `k` of a split issue, `issues/closing` or
+  `issues/closing-fix-<k>`.
+- **Exit 2** — a branch the loop did not create, or that a person changed,
+  holds the name: leave that branch and its PR alone. In a `BLOCKED`, it
+  goes to no agent. An issue → its `skip:` line and its ⛔ line as at step 1,
+  step 4's cleanup block, never `agent-failed` (autonomous:
+  `picked-by-agent` → `ready-for-agent`), and the lot leaves its slot as
+  step 6 says. Closing work → the branch stop, its line kept. A lot
+  already merged stays `integrated:`, its branch left there.
+- **The branch stop** — `stopped: branch — <stderr>` in `state.md`,
+  `skillead loop_running stop`, CronDelete the watchdog, then the message to
+  the user, in their language, with the command that resumes the run once
+  the name is free.
+- **Exit 1** — a Git command failed, and the stderr starts with its name.
+  One line `🐢 <its stderr>`; a lot already merged stays `integrated:`.
+  - `git push:` → whoever ran the call runs it once more, at once. It fails
+    again → a protection, a rule of the forge or a pre-push hook refuses it,
+    and waiting changes nothing. At `deliver` and in the merge queue: an
+    ordinary `BLOCKED`, `For: Builder`, counted (step 3 (f)). At `publish`: a
+    brake (§ Slowness is yours). When the milestone's branch is created:
+    stop. At a deletion: that branch stays and the run goes on as on exit 0,
+    since the branch was judged the loop's; the milestone's own branches: as
+    § Milestone, rule 3 says.
+  - Any other command → a read failed: skip, close, write and remove nothing.
+    At Step 0, when the milestone's branch is created and in § Milestone,
+    rule 3 → stop; the same command starts again. Elsewhere the same call,
+    the `deliver` or `publish` that quotes it, or the whole task of the merge
+    queue's head, before any other head, runs again at the next wake-up:
+    never a fix by an agent, never counted as a `BLOCKED`.
+
 ## Step 0 — Discover the project (once)
 
 Rebuilt each run from this skill and the repo, never copied from a
@@ -138,6 +180,12 @@ milestone, with its name as the facts of that run hold it).
   `glab api` (project `<group>%2F<project>`), narrowed queries;
   GitHub → `gh`. No MCP server in any agent of the loop. A checkout is matched on its remote,
   never on its directory name.
+- **Branch names** — in every run, new or resumed, before anything is
+  written, spawned or armed (a milestone run: after § Milestone, rule 1):
+  `skillead branch free issues/`. A milestone run without an `integration:`
+  line adds `<name> <name>-checked`, `<name>` being the branch of
+  § Milestone, rule 2. Exit 2 → its message to the user, in their language,
+  and stop, with nothing written.
 - **Fresh instructions** — every spawn starts in THIS checkout and
   loads its `CLAUDE.md` (and any `@` imports) on every turn, whatever worktree it
   then works in. `git fetch origin` then `git diff --quiet HEAD
@@ -173,7 +221,8 @@ milestone, with its name as the facts of that run hold it).
   rules 7 and 8.
 - **Integration branch** — `<integration>` = the `integration:` line
   of `state.md`; none → `loop/<UTC date>`, written there (a milestone
-  run: § Milestone, rule 2). Named here,
+  run: the name of § Milestone, rule 2, its line written only once the
+  branch is created, § The loop). Named here,
   pushed only before a `contract` spawn (§ The loop): a run that
   starts no issue creates no branch. Every
   lot builds on it and its MR targets it (`<base>` below means
@@ -295,6 +344,12 @@ watchdog, one line `🐢 disk — <stderr> — free disk space, then
 Exit 0 and `<integration>` not on origin yet (`git ls-remote --heads
 origin refs/heads/<integration>` prints nothing) → create it before the spawn:
 `git push origin origin/<default>:refs/heads/<integration>`.
+A milestone run without an `integration:` line creates it this way instead:
+`skillead branch free <name> <name>-checked` again (exit 2 → the branch
+stop, § Branches), `skillead branch push <name> origin/<default>`, then the
+`integration:` line. Another milestone's `state.md` whose `integration:`
+line names this branch loses that line and its `integrated:` lines: that
+run's branch no longer exists.
 
 1. **Select** — first replay Step 0's fresh-instructions test and
    `skillead state fresh` (not `model`: the session's model is set); behind
@@ -314,6 +369,11 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    so removing the label frees the issue. Exit 1 (forge unreadable) →
    stop the selection, nobody skipped, one line `🐢 #<n> not started —
    <its stderr>`.
+
+   Then, on every path, the next task of a split issue included,
+   `skillead branch free issues/<n>` (`issues/<n>-t<k>` for a task). Exit 2
+   → the same skip list, one line `⛔ #<n> refused — <its stderr>` in the
+   chat, said once per run, next candidate. Exit 1 → as above.
 
    **Waiting lines.** A `skip:` line whose reason holds `waiting issue` is
    a waiting line: **direct** for the issue's own question, **dependent**
@@ -364,8 +424,9 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    name as `blocked by` first, then the one naming the most files, then
    lowest IID; one whose files a lot in flight touches only when
    nothing else remains. Scope drained → the closing. Draft mode: skip
-   candidates with an MR from an `agent/issue-<n>` branch open or merged
-   into `<integration>`, or on the skip list. A queue candidate's check
+   candidates with an MR from a branch `issues/<n>` or `agent/issue-<n>` of
+   this repository, never of a fork, open or merged into `<integration>`, or
+   on the skip list. A queue candidate's check
    ends with `<Template sections…>`. The skip lines are rewritten at every
    selection, except a step-3 `blocked by #<m>` line: it survives and
    skips its issue in both modes while #m is open (#m's state read as
@@ -386,7 +447,8 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    it): the slot env hook sources it.
 
 3. **Build** — one spawn per phase (background), each with: the
-   phase name, issue number (+ task `<k>`), `<main-repo>`, Step 0
+   phase name, issue number (+ task `<k>`), the lot's branch
+   (§ Branches), `<main-repo>`, Step 0
    facts (generated clients included), report dir, the brief's path,
    and the files of the previous phases. End your turn after each
    spawn. At each notification, find the agent's row and result
@@ -471,7 +533,9 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    contract finding is cheap to carry into the code review; a round is
    not.
 
-   (f) **Who answers a `BLOCKED`** — the report's `For:` line.
+   (f) **Who answers a `BLOCKED`** — no agent when it quotes `skillead
+   branch`, except a `git push:` that failed twice: § Branches. Else the
+   report's `For:` line.
    `Navigator` → `tests ship <r>` with the report, then on `GREEN` the
    blocked phase again, on `RED` `ship <r>` first. `Builder` → `ship <r>`
    with it. `both` (a conflict that names a test file) → `ship <r>`
@@ -498,7 +562,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    |---|---|
    | a row fails | SendMessage the shipper ONCE with the missing items; still non-conforming → step 5 |
    | cap-hit review | confirm draft + findings comment, never merge, cleanup |
-   | autonomous, or a milestone run (§ Milestone, rule 7), every row holds | the lot is `READY` and enters the merge queue below; once merged into `<integration>`, confirm the source branch removed and append `integrated: #<n> !<mr> <report-dir>` to `state.md`. The issue stays open, `picked-by-agent`, until the closing MR merges (only a merge into `<default>` closes it) |
+   | autonomous, or a milestone run (§ Milestone, rule 7), every row holds | the lot is `READY` and enters the merge queue below; once merged into `<integration>`, run `skillead branch delete <the lot's branch>` and append `integrated: #<n> !<mr> <report-dir>` to `state.md`. The issue stays open, `picked-by-agent`, until the closing MR merges (only a merge into `<default>` closes it) |
 
    (e) The forge pipeline does NOT gate the merge (user, 2026-09-22:
    "as long as it passes locally it's fine") — it runs the same trio,
@@ -513,6 +577,7 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    wt=$(git -C ../<repo>-worktrees/slot-<s> rev-parse --show-toplevel)
    # The slot's worktree stays; only the lot leaves it.
    git -C "$wt" reset -q --hard && git -C "$wt" clean -fdq && git -C "$wt" switch -q --detach
+   # A lot begun on an `agent/` branch has a local one.
    git branch -D agent/issue-<n> 2>/dev/null
    # The checkout's gates model, named as ci/check derives it (repo with GATES_DATABASE_URL only),
    # and its `_p…` clones: nothing reclaims them once the model is gone.
@@ -548,13 +613,16 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
       `tail -40`, through `skillead slot gate` when the launch pack names a
       schema signal: it merges `origin/<integration>` into the head,
       judges it, merges the MR pinned on that sha → `DONE <merged sha>`.
+      It deletes no local branch: `gh pr merge --delete-branch` only with
+      `-R <project>`.
    2. A conflict where both sides only add lines (lists, tests,
       dashboard panels) → `git checkout --detach <head sha> && git
-      merge origin/<integration>`, keep both sides, commit, push
-      `HEAD:agent/issue-<n>`, step 1 again. Any other refusal →
-      `BLOCKED` with it, no merge.
-   A `BLOCKED` head leaves the queue and goes back to step 3 (f) with
-   the output, `deliver` being the phase that runs again. It takes a free
+      merge origin/<integration>`, keep both sides, commit, `skillead
+      branch push <the lot's branch>` (exit 1 with `git push:` → once
+      more), step 1 again. Any other refusal → `BLOCKED` with it, no merge.
+   A `BLOCKED` that quotes a failed read of `skillead branch` keeps its head
+   in place (§ Branches, **Exit 1**). Any other `BLOCKED` head leaves the
+   queue and goes back to step 3 (f) with the output, `deliver` being the phase that runs again. It takes a free
    slot, and only its first `ship` prompt says that the lot is back from
    the queue: that turn puts its pushed branch in the slot's worktree, a
    second time would erase its work. The next head's task is in flight
@@ -583,9 +651,9 @@ origin refs/heads/<integration>` prints nothing) → create it before the spawn:
    `[x] … — #<m>`; a failed creation leaves them `[ ]` for the next
    audit.
 
-5. **Failure** — never merge, close the MR if opened, comment the
-   issue with the summary, its first line `<!-- skillead:loop -->` (without
-   it, the comment reads as a person's answer), run step 4's cleanup block
+5. **Failure** — never merge, close the MR if opened (a milestone run:
+   § Milestone, rule 7 judges its branch first), comment the issue with the
+   summary, its first line `<!-- skillead:loop -->` (without it, the comment reads as a person's answer), run step 4's cleanup block
    (worktree, branch, QA stack, databases). Autonomous →
    `ready-for-agent` + `agent-failed`; draft → skip list. A milestone
    run: also § Milestone, rule 7.
@@ -670,24 +738,41 @@ a run of `/skillead:process` never reads them.
 1. **Start** — right after Step 0's Forge facts, before anything that
    writes, spawns or arms: `skillead check milestone <gh|glab> <project>
    '<name>'`, the name as ONE quoted argument whatever it holds, left out
-   when empty. Exit 0 → `<key> <title>`, then the `queue:` line. Exit 2,
+   when empty. Exit 0 → `<key> <title>`, then the `queue:` line and the
+   `branch:` line. Exit 2,
    but the facts of a `<repo>-milestone-*` run with a lot in a slot,
    `held:` or `queued:` hold that same name, as typed or as the title →
    that run resumes (rule 3), without a list. Else exit 2 or 1 → its
-   message to the user, in their language, and stop. The Step 0 facts keep the name as typed and the
-   title, on a resume too: every message that would name
+   message to the user, in their language, and stop. The Step 0 facts keep the name as typed, the
+   title and the `branch:` line, on a resume too: every message that would name
    `/skillead:process` names `/skillead:milestone <name as typed>`, the
    command that goes on after any stop.
 2. **Own state** — `<report-root>` = `<repo>-milestone-<key>`, beside the
-   other report dirs. `<integration>`, when `state.md` names none, =
-   `loop/<UTC date>-<HHMM>-milestone-<key>`; its worktree and its env file
-   are `loop-<UTC date>-<HHMM>-milestone-<key>`, wherever this skill writes
-   `loop-<date>`. `/skillead:process` never uses any of them. The main PR's
-   head is `<integration>-checked`: it is the last PR opened from that
-   head, found on the forge, never stored. An `integrated:` issue is
-   **delivered** once the commit its PR was merged as is an ancestor of the
-   main PR's head commit, both read on the forge; `#closing…` lots do not
-   count.
+   other report dirs. `<integration>` = the `integration:` line of
+   `state.md`, whatever its name; none → the `branch:` line of rule 1, or
+   the one of the run's facts when it resumes without a list. A name from a
+   `branch:` line proves nothing: Step 0's **Branch names** judges it. Its
+   worktree and its env file are the existing `loop-*-milestone-<key>`, else
+   `loop-<UTC date>-<HHMM>-milestone-<key>`, wherever this skill writes
+   `loop-<date>`. `/skillead:process` never uses any of them.
+
+   **Main PR** — the last PR of this repository, never of a fork, from
+   `<integration>-checked` to `<default>`, in any state, whose commits
+   include the one an `integrated:` issue was merged as. None → the run has
+   no main PR yet: a PR from the same branch name without such a commit is
+   another run's. It is read on the forge each time, never stored; its
+   commits and its head's sha stay readable once its branch is gone:
+   ```bash
+   # GitHub
+   gh api --paginate 'repos/<project>/pulls?state=all&head=<owner>:<integration>-checked'
+   gh api --paginate repos/<project>/pulls/<pr>/commits --jq '.[].sha'
+   # GitLab
+   glab api --paginate 'projects/<project>/merge_requests?state=all&source_branch=<integration>-checked'
+   glab api --paginate projects/<project>/merge_requests/<mr>/commits
+   ```
+   An `integrated:` issue is **delivered** once the commit its PR was
+   merged as is an ancestor of the main PR's head commit, both read on
+   the forge; `#closing…` lots do not count.
 3. **Again** — what `state.md` holds decides, in this order:
    - A lot in a slot (`#closing…` included), `held:` or `queued:` → the
      same run resumes as in Step 0, its `mode:`, `queue:`, `skip:` and
@@ -699,26 +784,37 @@ a run of `/skillead:process` never reads them.
      last case of rule 8 in place of its phase. A `#closing` `publish`
      resumes text only when its report dir has no `qa-handoff.md`, else in
      full.
-   - Else a new run. Close every open PR from an `agent/` branch to
-     `<integration>` and delete that branch: a former attempt. The main PR
-     is merged or closed → delete what § Closing step 4 deletes after a
-     merge, and `<integration>-checked`; rule 2 names a new branch. It is
-     open, or there was none → `integration:` and `integrated:` stay. Then
+   - Else a new run. For each open PR of this repository, never of a fork,
+     from an `issues/` or `agent/` branch to `<integration>`: `skillead
+     branch delete <branch>`. Exit 0 → a former attempt, close the PR if it
+     is still open; exit 2 → leave both. The main PR is merged or closed
+     and every `integrated:` issue is delivered → `git fetch origin`, then
+     `skillead branch delete <branch> <main PR's head sha> origin/<default>` for `<integration>` and for
+     `<integration>-checked`; exit 2 → that branch stays. Then the rest of
+     what § Closing step 4 deletes after a merge (worktree, gates model,
+     lines) goes, and Step 0's **Branch names** judges rule 1's name before
+     anything else. Otherwise (the main PR is open, there is none, an
+     `integrated:` issue is not delivered, or the `git push:` of one of these
+     two deletions failed twice) → the branches still there, the worktree,
+     `integration:` and `integrated:` stay, and the run goes on with them. Then
      `mode: run`, `queue:` = rule 1's list minus the `integrated:` issues,
      and no `skip:`, `closing:` or `stopped:` line.
    - That `queue:` is empty: every `integrated:` issue is delivered → the
-     main PR already holds everything: say so with its link, and stop.
-     Else → the closing.
+     main PR already holds everything: say so with its link and its state
+     (open, merged or closed), and stop. No longer open → the message also
+     names the branches whose deletion the forge refused: the run starts
+     anew once they are deleted. Else → the closing.
 4. **Selection** — from `queue:` only: no split-task, red-default or
    slot-0 path, and an issue the loop creates is not added to it. The check
    is `skillead check issue <gh|glab> <project> <n> --blockers` with
-   `LOOP_INTEGRATED`. An open PR from a branch `agent/issue-<n>`, or whose
-   text closes the issue → `skip: #<n> — its PR is open, <url>`. No lot is
-   ever stacked: the Step 0 facts of every spawn say "milestone run", and a
+   `LOOP_INTEGRATED`, then step 1's `skillead branch free`. An open PR from a
+   branch `issues/<n>` or `agent/issue-<n>` of this repository, never of a
+   fork, or any open PR whose text closes the issue → `skip: #<n> — its PR is
+   open, <url>`. No lot is ever stacked: the Step 0 facts of every spawn say "milestone run", and a
    dependency found at contract ends the lot with `skip: #<n> — blocked by
    #<m>`: it leaves its slot as step 6 says and, in autonomous mode, goes
-   back to `ready-for-agent`. That line and the waiting lines (rule 5)
-   alone are judged again in the same run. It goes once #m is closed or
+   back to `ready-for-agent`. That line, the waiting lines (rule 5) and
+   the refusals of `skillead branch` alone are judged again in the same run. The first goes once #m is closed or
    `integrated:`, never on the check, which does not see a dependency the
    body leaves out. #m already closed when
    the lot ends → `skip: #<n> — needs #<m>, closed without its code here`,
@@ -729,10 +825,12 @@ a run of `/skillead:process` never reads them.
    gives its reason, so the question's link.
 6. **Up to date** — before each `contract` spawn, once `<integration>` is
    on origin and no `queued:` head is running (both use the integration
-   worktree, one at a time): `git fetch origin`, then `origin/<default>` or
-   an existing `origin/<integration>-checked` is not its ancestor → ONE
-   `skillead:loop-mechanic` merges them into it in the integration worktree
-   and pushes. A conflict → it aborts the merge, writes the branch and the
+   worktree, one at a time): `git fetch origin`, then `origin/<default>` or,
+   only when the run has a main PR, an existing
+   `origin/<integration>-checked` is not its ancestor → ONE
+   `skillead:loop-mechanic` merges them into it with `--no-ff` in the
+   integration worktree and pushes. A fast-forward would leave the branch
+   looking like another run's empty one. A conflict → it aborts the merge, writes the branch and the
    files in conflict to `<report-root>/closing/close.md`, and the lot
    `#closing` of § Closing step 1 resolves it before the `contract`.
 7. **Merge** — in draft mode too, a lot whose step 4 holds enters the merge
@@ -741,8 +839,10 @@ a run of `/skillead:process` never reads them.
    PR ready (step 4's row on the MR then holds). A lot that ends
    otherwise, in either mode → `skip: #<n> — <reason>`, kept when the skip
    lines are rewritten: the issue is not selected again in this run (rule
-   4's `blocked by` line and the waiting lines of rule 5 excepted). Step 5 also deletes the remote
-   `agent/issue-<n>`.
+   4's `blocked by` line, the waiting lines of rule 5 and the refusals of
+   `skillead branch` excepted). Step 5 runs `skillead branch delete
+   <the lot's branch>` before it closes the PR: exit 0 → close it if it is
+   still open; exit 2 → the branch and its PR stay.
 8. **End** — no lot is in a slot, `held:` or `queued:`, and a selection
    that has just rewritten the skip lines leaves each `queue:` issue with
    its `integrated:` or `skip:` line (never one stopped by exit 1). The user
@@ -773,16 +873,22 @@ closing holds slot 1 as lot `#closing` (`slot 1: #closing <phase>
 below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
 `tests.md` of a former one would pass for its own.
 
+Before a `#closing` lot opens, § Milestone, rule 6 included, or the fix lots
+together: `skillead branch free <their branches>`. Exit 2 → no lot opens, the
+`slot 1:` line stays as it is, the branch stop (§ Branches): the integrated
+work stays, and the same command resumes there.
+
 1. ONE `skillead:loop-shipper` `close` (SHIPPER.md) on
    `<worktrees dir>/loop-<date>`, handed the `integrated:` lines and
    the slot count N (the `slot k:` lines of `state.md`), and in a
    milestone run the words "milestone run", the mode, the milestone's
-   title, the `skip:` lines and the branch `<integration>-checked` →
+   title, the `skip:` lines and the main PR's number, or "none"
+   (§ Milestone, rule 2) →
    `QA-READY <qa-handoff.md>` (`ci/check` then the touched e2e specs
    ① ② green, SHIPPER.md § close; QA stack up), `DELIVERED`
    (no Breaker map: straight to 4) or `BLOCKED <close.md>` (each red with
    the lot whose merge first reddens it; a conflict with the
-   branch it merges → lot `#closing`, branch `agent/closing` from `origin/<integration>`,
+   branch it merges → lot `#closing`, branch `issues/closing` from `origin/<integration>`,
    at step 3, handed close.md: `tests ship 0` (worktree and contract),
    `ship 0` (the merge), `tests ship 0` again (the merged tests; `RED` →
    `ship 0` once more), then `pack 1`. Its merge commit is never rebased
@@ -796,7 +902,7 @@ below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
    each at `tests ship 0`, then `ship 0` (so `pack 1` and a full first
    review follow), in a free slot (as many as free slots, the rest wait;
    step 2's env file),
-   branch `agent/closing-fix-<k>` from `origin/<integration>`,
+   branch `issues/closing-fix-<k>` from `origin/<integration>`,
    handed its rows of close.md or the verdict and the contracts of the
    lots they come from (the Navigator writes the lot's `contract.md` and
    its reproducing tests, `agents/loop-navigator.md`); each runs pack (test guard),
@@ -807,10 +913,12 @@ below, `#closing` or `#closing-fix-<k>`, gets a new report dir: the
    reaches `<integration>` outside that path. No cap on `close`
    passes: the closing runs until GO (user, 2026-10-21).
 4. `publish` → `DELIVERED` with the MR `<integration>` → `<default>`
-   (a NO-GO → `BLOCKED`, step 3). In a milestone run, a `BLOCKED` of
-   `close` or `publish` on a push refused because the main PR has a new
-   commit → step 1 again, never a fix lot; refused for another reason → a
-   brake (§ Slowness is yours).
+   (a NO-GO → `BLOCKED`, step 3). In a milestone run, a `publish` whose
+   `skillead branch push` exits 2: the run has a main PR and the branch its
+   message says is in the way is `<integration>-checked` itself → a person
+   added a commit to it, step 1 again, never a fix lot; else → the branch
+   stop (§ Branches). A push of `close` that is refused → a brake
+   (§ Slowness is yours).
    A milestone run → nothing is merged or deleted; after the summary line
    below, the end of § Milestone, rule 8, then the stop.
    Autonomous → ONE `skillead:loop-mechanic`: `skillead merge_gate <closing
@@ -939,8 +1047,8 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
   same words in any language).
   `skillead state tick` alone reads it.
 - Only user interruption ends the loop, the summary line of the last
-  named issue started (step 1), or the disk, model and drained
-  stops (§ The loop, Step 0); every way run
+  named issue started (step 1), or the disk, model, branch and drained
+  stops (§ The loop, Step 0, § Branches); every way run
   `skillead loop_running stop` first. The reply then lists each waiting
   line, direct or dependent: `❓ #<n> — <reason>`, the question's link
   included. With a lot still in a slot or

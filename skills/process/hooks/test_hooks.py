@@ -344,6 +344,8 @@ class CheckIssue(HookCase):
 class CheckMilestone(HookCase):
     """The forge CLI answers one array per page and filters as the forge does."""
 
+    real_run = staticmethod(subprocess.run)
+
     def setUp(self):
         super().setUp()
         self.milestones, self.issues = [], []
@@ -352,7 +354,9 @@ class CheckMilestone(HookCase):
         cli.start()
         self.addCleanup(cli.stop)
 
-    def forge_cli(self, argv, **_):
+    def forge_cli(self, argv, **options):
+        if argv[0] == "git":
+            return self.real_run(argv, **options)
         forge, _, request = argv
         address = urlsplit(request)
         asked = {k: v[0] for k, v in parse_qs(address.query).items()}
@@ -395,10 +399,23 @@ class CheckMilestone(HookCase):
                     self.issue(forge, n, named, pull_request={"url": "x"})
             self.issue(forge, 300, named, state="closed")
             self.issue(forge, 301, other)
-            want = f"{key} R&D: v1.1\nqueue: {' '.join(f'#{n}' for n in queued)}\n"
+            want = f"{key} R&D: v1.1\nqueue: {' '.join(f'#{n}' for n in queued)}\nbranch: milestones/R-D-v1.1\n"
             for name in ("7", "R&D: v1.1"):
                 self.assertEqual(self.check(forge, name), "pass", (forge, name, self.reason))
                 self.assertEqual(self.out, want, (forge, name))
+
+    def test_a_title_gives_a_branch_name_that_git_and_a_shell_accept(self):
+        for forge, key in (("gh", "7"), ("glab", "9007")):
+            for title, name in (("1.0.0", "1.0.0"), ("R&D: v1.1", "R-D-v1.1"),
+                                ("\u00c9t\u00e9 2027", "Ete-2027"), ("E\u0301te\u0301 2027", "Ete-2027"),
+                                ("a $(x) `y`; 'z'", "a-x-y-z"), ("v1\0beta\u200b2", "v1-beta-2"),
+                                ("\U0001f680\U0001f389", key), ("v1.lock", key), ("a..b", key),
+                                ("X-checked", key), ("X-Checked", key)):
+                self.milestones, self.issues = [], []
+                self.issue(forge, 1, self.milestone(forge, 7, title))
+                self.assertEqual(self.check(forge, "7"), "pass", (forge, title, self.reason))
+                branches = [line for line in self.out.splitlines() if line.startswith("branch:")]
+                self.assertEqual(branches, [f"branch: milestones/{name}"], (forge, title))
 
     def test_a_name_that_fits_no_single_milestone_lists_the_choices(self):
         for forge in ("gh", "glab"):

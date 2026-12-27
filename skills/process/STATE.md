@@ -19,10 +19,10 @@ no other line: brakes and history go to `brakes.md`, findings to
 | `planned: <N> (+<k>)` | Step 0 (`+0`), each issue the loop creates (`+1`) | `skillead state count` |
 | `queue: #<n> #<m> …` | Step 1 (the run's scope), each issue the loop creates | Step 1 |
 | `done: #<n> <summary line>[ rework] — <report dir>` | Step 6, one line per lot: a lot that returns replaces its former line | `skillead state count`; the closing (the report dir) |
-| `skip: #<n> — <reason>` | Step 1 (`on hold by label "<name>" …`, `blocked by #N`, `outside template`, or a waiting line: `waiting issue, no answer yet — <question url>`, `blocked by #<m>, a waiting issue — <question url>`), step 5 (a draft failure, a question); in a milestone run, also SKILL.md § Milestone | Step 1; the last reply of a run (its waiting lines); in a milestone run, the main PR's text |
+| `skip: #<n> — <reason>` | Step 1 (`on hold by label "<name>" …`, `blocked by #N`, `outside template`, a refusal of `skillead branch`, or a waiting line: `waiting issue, no answer yet — <question url>`, `blocked by #<m>, a waiting issue — <question url>`), a refusal of `skillead branch` at `deliver`, step 5 (a draft failure, a question); in a milestone run, also SKILL.md § Milestone | Step 1; the last reply of a run (its waiting lines); in a milestone run, the main PR's text |
 | `held: contract #<n> — <disk reason>` | the disk check before a new lot | the next lot's notification (retried first) |
-| `stopped: <disk\|model\|drained> — <reason>` | the loop's stops | Step 0 of the next session (dropped there) |
-| `integration: <branch>` | Step 0 (none yet: `loop/<UTC date>`, or the name of SKILL.md § Milestone, rule 2) | every phase (`<integration>`), the closing |
+| `stopped: <disk\|model\|branch\|drained> — <reason>` | the loop's stops | Step 0 of the next session (dropped there) |
+| `integration: <branch>` | Step 0 (none yet: `loop/<UTC date>`); in a milestone run, only once the loop has created the branch (SKILL.md § The loop) | every phase (`<integration>`), the closing |
 | `queued: #<n> !<mr> <sha> — <report dir>` | step 4, a verified lot leaving its slot for the merge queue (FIFO) | the merge queue's head |
 | `queued: #<n> !<mr> <sha> merge <subagent_type> since <time>[ until <time>] — <report dir>` | the queue head's line, from its Mechanic's spawn | `skillead state tick` and `count`, as a slot's line |
 | `integrated: #<n> !<mr> <report-dir>` | Step 4, per lot merged into `<integration>` | Step 1 (`LOOP_INTEGRATED`), the closing |
@@ -34,7 +34,8 @@ A new run keeps `mode:`, `planned:`, `done:` of a run in flight and drops
 closing merges, which deletes them. A new run of `/skillead:process` keeps, of
 the `skip:` lines, only those of issues that wait for the answer to their own
 question, and adds these issues to `queue:`. In a milestone run (SKILL.md § Milestone),
-`integration:` and `integrated:` live until the main PR is merged or closed. A slot's 🐢 stays while its phase is
+`integration:` and `integrated:` live until the main PR is merged or closed
+and delivers every `integrated:` issue. A slot's 🐢 stays while its phase is
 unchanged.
 
 ## Phase times

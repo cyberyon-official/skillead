@@ -4,7 +4,8 @@
   STATE.md     its example parses with state.py (tick, count) line for line
   SKILL.md     every agent of § Agents is a file of agents/, with a budget;
                step 3 has a row for each last line of a Builder or a Navigator
-  briefs       every `FILE.md § Heading` reference names an existing heading
+  briefs       every `FILE.md § Heading` reference names an existing heading;
+               `skillead branch` alone acts on an `issues/` branch
 """
 import re
 import shutil
@@ -88,6 +89,24 @@ class StepTable(unittest.TestCase):
             for verdict in verdicts:
                 self.assertTrue(any(name in agent and re.search(rf"\b{verdict}\b", result) for agent, result in rows),
                                 f"SKILL.md step 3 has no row for {verdict} of {name}")
+
+
+class IssueBranches(unittest.TestCase):
+    def test_only_skillead_branch_touches_an_issue_branch(self):
+        for name in ("SKILL.md", "BUILDER.md", "SHIPPER.md"):
+            text = L.read_text(SKILL / name)
+            fence = re.compile(r"```.*?```", re.S)
+            commands = [line for block in fence.findall(text) for line in block.splitlines()]
+            commands += [" ".join(span.split()) for span in re.findall(r"`[^`]+`", fence.sub("", text))]
+            for command in commands:
+                self.assertNotRegex(command, r"(git (-C \S+ )?push|switch .*-C|branch -D)\b.*\bissues/", name)
+
+        skill = " ".join(L.read_text(SKILL / "SKILL.md").split())
+        draft_skip = skill.split("Draft mode: skip candidates")[1].split("on the skip list")[0]
+        selection = skill.split("## Milestone ")[1].split(" 4. **Selection**")[1].split(" 5. **")[0]
+        for place in (draft_skip, selection):
+            for branch in ("issues/<n>", "agent/issue-<n>"):
+                self.assertIn(f"`{branch}`", place)
 
 
 class SectionReferences(unittest.TestCase):

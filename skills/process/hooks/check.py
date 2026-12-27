@@ -14,8 +14,9 @@ Exit 1 = forge or usage error, never a refusal.
     WRITES on the forge: 👀 on each answer. Then prints the loop's questions
     and the comments of people who can write, for issue.md.
   check.py milestone <gh|glab> <project> [<number or title>]
-    Prints `<key> <title>`, then the `queue:` line: its open issues. The
-    key is unique in the project. Refuses unless one open milestone fits.
+    Prints `<key> <title>`, the `queue:` line (its open issues), then the
+    `branch:` line, a name Git and a shell accept. The key is unique in the
+    project. Refuses unless one open milestone fits.
   check.py contract <contract.md>
     Front lot (a `Files` path matches the profile's `frontend`, or
     LOOP_FRONTEND) → each Need owes an e2e/ test. Run in the repo;
@@ -30,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
@@ -246,6 +248,12 @@ def check_milestone(forge, project, name=""):
                        f"then type /skillead:milestone {shown}")
     print(f"{unique} {title}")
     print("queue: " + " ".join(queue))
+    bare = "".join(c for c in unicodedata.normalize("NFD", title) if not unicodedata.combining(c))
+    branch = "milestones/" + re.sub(r"[^A-Za-z0-9._-]+", "-", bare).strip("-")
+    # `-checked` marks the branch of a main PR.
+    if branch.lower().endswith("-checked") or L.git("check-ref-format", f"refs/heads/{branch}").returncode != 0:
+        branch = f"milestones/{unique}"
+    print(f"branch: {branch}")
 
 
 # ---------------------------------------------------------------- contract
