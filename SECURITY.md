@@ -105,10 +105,11 @@ stay out of reach by design:
 A hook that crashes exits 1, which Claude Code treats as **non-blocking**:
 the tool call proceeds (fail-open). This keeps a parser bug from freezing
 every agent, at the cost of a silent gap. To keep that gap closed, the
-parser is fuzzed, every hook has tests, and `ci/check.py` runs them on
-Linux, macOS and Windows. A hook that cannot read its input (no JSON, no
-`agent_type`) passes the call: the scoping fields come from Claude Code,
-which provides `agent_type` for subagent tool calls.
+parser is fuzzed, every hook has tests, and CI runs them with
+`ci/check.py` on Linux and Windows for every change, and on macOS on
+request. A hook that cannot read its input (no JSON, no `agent_type`)
+passes the call: the scoping fields come from Claude Code, which provides
+`agent_type` for subagent tool calls.
 
 On Copilot CLI a failing hook would block the call. The commands in
 `.github/plugin/hooks.json` let it pass instead, also on a machine without
