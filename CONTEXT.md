@@ -55,6 +55,10 @@ _Avoid_: spec, plan
 **Lot**:
 One issue's run through the loop, from contract to merge into the integration branch.
 
+**Waiting issue**:
+An issue the loop holds until a person answers its question. It has the label `blocked-waiting` and, in one comment, the question. An answer is a comment posted after the loop's latest question by a person who can write to the project, never by the loop. 👀 on an answer means the loop has read it; it stays the decision. The issues that depend on a waiting issue wait too.
+_Avoid_: paused issue, pending issue
+
 **Slot**:
 A numbered lane of the loop with its own worktree, database and QA ports; slot 1 by default, more only when the user asks for parallel loops.
 

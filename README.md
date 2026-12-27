@@ -182,7 +182,7 @@ every push:
 | Skill | What it does |
 |---|---|
 | `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions; only the publisher agent creates it (hook-enforced). |
-| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, even one you name. |
+| `/skillead:process` | Implements issues autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one MR to the default branch. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, even one you name, with one exception: `blocked-waiting`, once the loop's question has an answer. When the loop has a question, it asks in a comment on the issue, adds that label and goes on with the issues that do not depend on it. Answer in a comment on the issue: the loop takes it up again when it picks its next issue, or when you start it again on the same machine or name the issue. It reads only the answers of people who can write to the project, and marks them 👀. Signed in to the forge as a bot or an app, the loop cannot ask: its questions do not count. |
 | `/skillead:milestone` | Runs the same loop on the open issues of one milestone and delivers them in one main PR that you merge: see [Run a milestone](#run-a-milestone). |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
@@ -209,8 +209,9 @@ GitLab. Without a name, the command lists the open milestones and stops.
 
 - **What it takes**: every open issue the milestone holds when you start,
   blockers first, with or without `ready-for-agent`. It leaves out an issue
-  with a label starting with `blocked`, one blocked by an issue still open
-  and not delivered in this milestone, and one that already has an open PR.
+  with a label starting with `blocked` (but `blocked-waiting` once its
+  question is answered), one blocked by an issue still open and not
+  delivered in this milestone, and one that already has an open PR.
 - **What you get**: each issue has its own reviewed PR, which the loop
   merges into the milestone's branch. After the full gates and the QA, one
   main PR opens to the default branch. It lists the issues delivered and
@@ -218,11 +219,13 @@ GitLab. Without a name, the command lists the open milestones and stops.
 - **Draft mode**: with a milestone, the loop merges each finished issue into
   the milestone's branch and the main PR stays a draft; without one, it
   merges nothing unless you say "merge the drafts".
-- **An issue is left out**: only it and those that depend on it stop. Answer
-  its question in a comment on the issue, or remove what blocks it, then
-  type the same command again, on the same machine. The loop closes its own
-  unfinished PRs of that milestone and starts those issues over. It reads
-  only the comments of people who can write to the project.
+- **An issue is left out**: only it and those that depend on it stop. The
+  last message links its question, if it has one. Answer in a comment on
+  the issue: a run still going takes it up when it picks its next issue.
+  After the run, answer or remove what blocks the issue, then type the same
+  command again, on the same machine. The loop closes its own unfinished
+  PRs of that milestone and starts those issues over. It reads only the
+  comments of people who can write to the project.
 - **The main PR is still open**: the remaining issues of the milestone join
   it, after the gates and the QA have run again. Once it is merged or closed,
   they go into a new one.

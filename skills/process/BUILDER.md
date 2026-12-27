@@ -32,7 +32,7 @@ Read the issue, then `CLAUDE.md`/`AGENTS.md`, `CONTEXT.md`,
 issue touches (`CODING_STANDARDS.md` → per-area guides when present):
 guides are disclosed by pointer, never preloaded. Read code with `git grep` and `sed -n` ranges.
 Load `skillead:quality-bar` and `skillead:ponytail`.
-Remove `tests.md`, `lot-tests.log`, every `dispute-*.md`, `slice-*.md`,
+Remove `question.md`, `tests.md`, `lot-tests.log`, every `dispute-*.md`, `slice-*.md`,
 `pack-*.md`, `review-*.md`, `ship-*.md` and their `.done` from
 `<report-dir>`: a former attempt left them, its branch is gone.
 Write `<report-dir>/contract.md`:
@@ -44,8 +44,7 @@ Write `<report-dir>/contract.md`:
   for a product decision the issue leaves open or a dependency
   neither merged nor MR-covered (Step 0 facts say "milestone run" → one
   in neither `<integration>` nor the default branch, open PR or not,
-  named `blocked by #<m>`); post the questions on the issue
-  first. A criterion only a per-lot e2e stack would prove → partial
+  named `blocked by #<m>`): § Question below. A criterion only a per-lot e2e stack would prove → partial
   lot `refs #<n>`, the criterion left open on the issue.
   Every acceptance criterion and every constraint the issue states
   (a ceiling, a bound, a per-organization limit) keeps its `Need`
@@ -120,7 +119,7 @@ Write `<report-dir>/contract.md`:
   brief, the contract and the files, so a second slice exists only
   when two disjoint crates or packages cannot compile together, and
   its line names them. Two is the ceiling; more →
-  NEEDS-CLARIFICATION with the proposed split, the issue is too big.
+  a question with the proposed split (§ Question), the issue is too big.
   A criterion deferred ("deferred", "later") is a split decided here,
   named in the contract, never a remainder found after delivery,
   which comes back 11 to 22 h later.
@@ -142,6 +141,22 @@ end line; the reviewer reads it again, cap 3 rounds. From the first turn of slic
 shape it lacks is an `## Deviations from plan` line, never an edit of
 `contract.md`; the Navigator alone amends its `Run` and `Changed tests`
 lines.
+
+### Question
+
+You post nothing on the forge: the orchestrator does.
+
+- A product decision the issue leaves open, or an issue too big → write
+  `<report-dir>/question.md`: what is asked and why, the options, what is
+  already settled, enough for a person to answer and for a fresh session to
+  resume. It becomes a public comment: no local path. End
+  `NEEDS-CLARIFICATION <question.md>`.
+- A dependency → `contract.md` names it `blocked by #<m>`; no
+  `question.md`. End `NEEDS-CLARIFICATION <contract.md>`.
+- `issue.md` holds a `Question of the loop` → each `Answer` after it is the
+  decision on that question: follow it, never ask it again. An answer that
+  does not settle it → a new `question.md` that says what is missing. No
+  answer → ask again only if the decision is still lacking.
 
 ## Phase `build <k>` — one slice
 
