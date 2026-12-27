@@ -72,6 +72,28 @@ In PowerShell:
 $env:CLAUDE_PLUGIN_OPTION_GUARDED_REPOS = "owner/repo other/repo"
 ```
 
+### Updates
+
+You receive releases only: work merged on `main` waits for the next one.
+Until the first release, installing gives the plugin as it is on `main`.
+
+To update, on Claude Code:
+
+```sh
+claude plugin marketplace update skillead
+claude plugin update skillead@skillead
+```
+
+On Copilot CLI:
+
+```sh
+copilot plugin marketplace update skillead
+copilot plugin update skillead
+```
+
+Then start a new session. If you installed the plugin under its old name,
+follow [Coming from skillhead](#coming-from-skillhead) instead.
+
 ### Requirements
 
 | Platform | Skills | Needs |
@@ -255,13 +277,8 @@ it will write, never overwrites a file, fills `ci/gates.json` and the
 toolchain guide for the detected stack, runs the merge gate, and leaves the
 commit to you.
 
-To upgrade a project, first update the plugin, with
-`claude plugin marketplace update skillead` then
-`claude plugin update skillead@skillead` on Claude Code, or
-`copilot plugin update skillead` on Copilot CLI. If you installed it under
-its old name, follow the "Coming from…" section first; on Claude Code, the
-update commands given there replace these two. Then, in a new session, run
-`/skillead:setup` again in each project: it shows how the project
+To upgrade a project, first [update the plugin](#updates). Then, in a new
+session, run `/skillead:setup` again in each project: it shows how the project
 differs from the current template, proposes the absent files and an edit for
 each file that differs, and applies only what you accept. It proposes no
 change to the project's own files: gate list, glossary, product and design
@@ -315,6 +332,27 @@ On every push and pull request, CI (`.github/workflows/hooks.yml`) runs it
 on Ubuntu and Windows with Python 3.10 and 3.13, and rejects any path that
 is invalid on NTFS. On macOS it runs on request, with the same Python
 versions: start the `macOS` workflow from the Actions tab.
+
+A PR never changes the version, nor the `source` in
+`.claude-plugin/marketplace.json`: only a release does, and the merge gate
+refuses the rest. If it refuses a PR that changed neither, your clone may
+lack the release tags:
+
+```sh
+git fetch --tags https://github.com/cyberyon-official/skillead.git
+```
+
+### Release a version
+
+In the Actions tab, open the `release` workflow, choose **Run workflow** on
+`main`, then `patch`, `minor` or `major`. The run checks `main`, raises the
+version, tags it, publishes the release page with its notes, then serves
+that version to users.
+
+If a run fails, users keep the previous version, and the run says why. Fix
+the cause, then start a new run; do not re-run the old one. If the failed
+run had already pushed its tag, the new run finishes that version and
+ignores your choice.
 
 ## Security
 
