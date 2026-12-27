@@ -1,0 +1,35 @@
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: Part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/hooks.yml
+  publish:
+    needs: checks
+    if: ${{ !cancelled() }}  # a red check still gets its explanation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python ci/publish.py ${{ inputs.part }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKS: ${{ needs.checks.result }}
