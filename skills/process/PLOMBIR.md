@@ -60,6 +60,8 @@ the answer; none → `#<n>`.
   `pipelines/<id>/jobs/<job id>/log`, field `content`, the first error lines.
   `manual` and `waiting_approval` → "waiting for a person's approval" with
   the link, in `deliver.md` and to the user: never passed, never red.
+  Before reporting a `success`, open `pipelines/<id>`: every job `skipped` →
+  "no job ran" with the link, never passed.
 - **Captures** — as on GitHub: their paths in the report, no upload, no
   embed. Never adapt the upload command of `PRESENTATION.md`: no agent
   handles the token.
@@ -67,6 +69,8 @@ the answer; none → `#<n>`.
   with the label added or removed. A label the project lacks is created
   first; exit 2 with status 409 = it exists.
 - **Merge** — the pipeline gates the merge here, unlike on the other forges.
+  Once the pipelines have passed, at least one job has to have run on the
+  commit, else exit 2.
   The mechanic alone runs `skillead plombir merge <project> <n> <sha>`, in
   place of the merge itself in the launch pack's command, on the reviewed
   head, or on its merge with `<integration>` that this task has just judged

@@ -83,6 +83,13 @@ class Answer(BaseHTTPRequestHandler):
                 return 200, {}, comments
             case ["GET", ("issues" | "pulls") as name, number]:
                 return self.changed(name, number, {})
+            case ["GET", "pipelines", number]:
+                for pipeline in server.pipelines:
+                    if str(pipeline["id"]) == number:
+                        stages = [{"stage": {"name": f"stage {order}"}, "jobs": [{"status": status}]}
+                                  for order, status in enumerate(server.jobs[pipeline["id"]])]
+                        return 200, {}, {"pipeline": pipeline, "stages": stages}
+                return refusal(404, "pipeline not found")
             case ["PATCH", "issues", number]:
                 labels = {"labels": json.dumps(sent["labels"])} if "labels" in sent else {}
                 return self.changed("issues", number, {**sent, **labels})
@@ -168,6 +175,7 @@ class FakePlombir(socketserver.ThreadingTCPServer):
         self.repository = {"id": 1, "name": "p", "owner_id": 50}
         self.labels = [{"name": "bug"}, {"name": "ready-for-agent"}]
         self.issues, self.pulls, self.pipelines, self.milestones = [], [], [], []
+        self.jobs = {}      # pipeline id → the status of each job, one job per stage; the list never shows them
         self.comments = {}  # issue number → its comments, oldest first
         self.eyes = []      # id of the comment of each 👀 sent
         self.collaborators, self.members = [], []
@@ -355,9 +363,10 @@ class Plombir(HookCase):
         self.instance.pulls.append(pull)
         return pull
 
-    def pipeline(self, sha, status, ref="refs/heads/issues/1", trigger="push"):
+    def pipeline(self, sha, status, ref="refs/heads/issues/1", trigger="push", jobs=("success",)):
         """A new pipeline, first of the list as the newest one."""
         number = 300 + len(self.instance.pipelines)
+        self.instance.jobs[number] = jobs
         self.instance.pipelines.insert(0, {
             "id": number, "commit_sha": sha, "status": status, "ref_name": ref, "trigger_type": trigger,
             "html_url": f"https://git.example.com/g/p/pipelines?pipeline={number}"})
@@ -522,6 +531,67 @@ class Plombir(HookCase):
                 if want == "error" and words != none:
                     self.assertIn(name, self.reason)
                     self.assertIn("https://git.example.com/g/p/pipelines?pipeline=300", self.reason)
+
+    def test_a_merge_needs_a_job_that_ran(self):
+        push, pull_request = ("refs/heads/issues/1", "push"), ("refs/pull/1/head", "pull_request")
+        ran, skipped, no_job = ("success",), ("skipped", "skipped"), r"no CI job ran(?s:.)*\bconditions\b(?s:.)*\bmerge again\b"
+        cases = [  # name, (status, event, jobs) of its pipelines from the oldest, verdict, words of the reason, linked pipeline
+            ("skipped alone", [("success", push, skipped)], "deny", no_job, 300),
+            ("skipped beside an agent's run",
+             [("success", push, skipped), ("success", (push[0], "agent_run"), ran)], "deny", no_job, 300),
+            ("skipped after one that ran", [("success", push, ran), ("success", push, skipped)], "deny", no_job, 301),
+            ("without any job", [("success", push, ())], "deny", no_job, 300),
+            ("skipped beside another event that ran",
+             [("success", pull_request, ran), ("success", push, skipped)], "pass", "", None),
+            ("some jobs skipped", [("success", push, ("skipped", "success"))], "pass", "", None),
+            *((f"skipped beside {status}", [(status, pull_request, ran), ("success", push, skipped)], want, words, 300)
+              for status, want, words in (("failed", "deny", r"\bred\b"),
+                                          ("waiting_approval", "error", "waiting for a person's approval"),
+                                          ("running", "error", "not passed yet")))]
+        instance = self.instance
+        for name, pipelines, want, words, linked in cases:
+            with self.subTest(name):
+                instance.pulls, instance.pipelines = [], []
+                instance.requests.clear()
+                reviewed = self.pull(1)["head_sha"]
+                for status, (ref, trigger), jobs in pipelines:
+                    self.pipeline(reviewed, status, ref, trigger, jobs)
+                self.expect(want, PLOMBIR, args=["merge", "g/p", "1", reviewed])
+                if want == "pass":
+                    self.assertEqual(self.out.strip(), f"merged {MERGE_SHA}")
+                    self.assertEqual(len(instance.writes()), 1)
+                    continue
+                self.assertEqual(instance.writes(), [])
+                self.assertRegex(self.reason, words)
+                self.assertIn(f"https://git.example.com/g/p/pipelines?pipeline={linked}", self.reason)
+                self.assertNotIn(TOKEN, self.reason + self.out)
+                if words == no_job:
+                    self.assertIn(reviewed, self.reason)
+                    self.assertNotIn("later", self.reason)  # waiting changes nothing
+                else:
+                    self.assertNotIn("no CI job ran", self.reason)
+
+    def test_a_merge_stops_when_the_jobs_cannot_be_read(self):
+        outage = 500, {}, ""
+        instance = self.instance
+        for name, reply, newer, words in (("refused", (403, {}, ECHO), False, "refused the token"),
+                                          ("outage", outage, False, "status 500"),
+                                          ("no stages", (200, {}, {"pipeline": {}}), False, "no usable answer"),
+                                          ("beside a newer one that ran", outage, True, "status 500")):
+            with self.subTest(name):
+                instance.pulls, instance.pipelines = [], []
+                instance.requests.clear()
+                reviewed = self.pull(1)["head_sha"]
+                self.pipeline(reviewed, "success")
+                if newer:
+                    self.pipeline(reviewed, "success", "refs/pull/1/head", "pull_request")
+                instance.replies = {("GET", "pipelines/300"): reply}
+                self.expect("error", PLOMBIR, args=["merge", "g/p", "1", reviewed])
+                self.assertEqual(instance.writes(), [])
+                for word in ("jobs", "cannot be read", "https://git.example.com/g/p/pipelines?pipeline=300", words):
+                    self.assertIn(word, self.reason)
+                self.assertNotIn("Traceback", self.reason)
+                self.assertNotIn(TOKEN, self.reason + self.out)
 
     def test_a_merge_is_reported_only_once_the_instance_confirms_it(self):
         for number, (event, want) in enumerate((("cut after", "pass"), ("cut before", "error"),

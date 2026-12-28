@@ -147,7 +147,8 @@ older instance. What differs from GitHub and GitLab:
 
 - **CI has to be on.** The loop merges a PR only once its pipeline has passed.
   Without a pipeline, or while one waits for a person's approval, it waits and
-  tells you.
+  tells you. At least one job has to have run on the commit, else the loop does
+  not merge and tells you what to do.
 - **Issues close at the next start.** Plombir closes none when you merge the
   main PR: the loop does, the next time you type `/skillead:milestone` on the
   project, whatever the milestone. It names those it could not close.
