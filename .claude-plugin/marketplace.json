@@ -10,7 +10,7 @@
     {
       "name": "skillead",
       "source": "./",
-      "description": "Portable /issue and /skillead:process workflows: minimal issues, then an autonomous implementation loop with review, QA and one MR."
+      "description": "Portable /issue and /skillead:milestone workflows: minimal issues, then an autonomous implementation loop on one milestone, with review, QA and one main PR."
     }
   ]
 }

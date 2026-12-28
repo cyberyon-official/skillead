@@ -45,6 +45,6 @@ history (guard `rules_have_no_history`).
 loop-issues: {{MODE}}
 
 - Forge: {{FORGE}}. Default branch: `{{DEFAULT_BRANCH}}`.
-- Issues: `/skillead:issue`. Implementation: `/skillead:process` (plugin `skillead`).
+- Issues: `/skillead:issue`. Implementation: `/skillead:milestone` (plugin `skillead`).
 - Hook profile: `.claude/loop-issues.json`.
 {{REFERENCE}}
