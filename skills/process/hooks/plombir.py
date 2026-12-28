@@ -16,8 +16,8 @@
     Checks the instance's version, then closes the issues that the merged,
     checked main PRs delivered.
   plombir.py merge <owner/name> <pull request> <full sha>
-    Merges that head once its pipelines have passed. Exit 2: this head cannot
-    be merged. Exit 1: not now, or no answer.
+    Merges that head once its pipelines have passed and at least one job ran.
+    Exit 2: this head cannot be merged. Exit 1: not now, or no answer.
 """
 import http.client
 import itertools
@@ -258,7 +258,7 @@ def start(project, default_branch):
 
 
 def check_pipelines(project, sha):
-    """Fails or refuses unless the last pipeline of each branch and trigger has passed on that commit."""
+    """Fails or refuses unless, on that commit, the last pipeline of each branch and trigger passed and a job ran."""
     latest = {}  # by trigger: a run started by hand never hides a red push
     # ponytail: reads the whole list, which has no filter by commit; use one when the API has it.
     for pipeline in get(f"{repository(project)}/pipelines?per_page=100"):
@@ -277,6 +277,17 @@ def check_pipelines(project, sha):
             raise L.Fail(f"Plombir: not merged, the pipeline is waiting for a person's approval ({status}): {link}. "
                          "Approve it there, then try again.")
         raise L.Fail(f"Plombir: not merged, the pipeline has not passed yet ({status}): {link}. Try again later.")
+    jobs = []  # their statuses: a pipeline is `success` even when all were skipped
+    for pipeline in latest.values():
+        link = reference(pipeline, "pipeline {id}")
+        try:
+            jobs += ask("GET", f"{repository(project)}/pipelines/{pipeline['id']}",
+                        read=lambda answer: [job["status"] for stage in answer["stages"] for job in stage["jobs"]])
+        except L.Fail as error:
+            raise L.Fail(f"Plombir: not merged, the jobs of {link} cannot be read. {error}")
+    if all(status == "skipped" for status in jobs):
+        raise L.Refuse(f"Plombir: not merged, no CI job ran on commit {sha}: {link}. Correct the conditions of the "
+                       "workflow, or start a pipeline whose jobs run, then merge again.")
 
 
 def merge(project, number, sha):
