@@ -14,7 +14,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/cyberyon-official/skillead.git",
-        "ref": "skillead--v0.19.1"
+        "ref": "skillead--v1.0.0"
       },
       "description": "Portable /issue and /skillead:milestone workflows: minimal issues, then an autonomous implementation loop on one milestone, with review, QA and one main PR."
     }
