@@ -329,17 +329,19 @@ class OnPlombir(unittest.TestCase):
             with self.subTest("SKILL.md points to the rules", place=name):
                 self.assertIn("PLOMBIR.md", text)
 
+        job_ran = r"(?i)\bat least one (CI )?job\b[^.]*\br[au]n\b"
         for name, patterns in {
                 "Project": (r"`skillead plombir project`", r"`origin`", r"\bclone\b", r"\bhost\b", r"\blast two parts\b"),
                 "Start": (r"\bstart\b.{0,200}\b(before|then)\b.{0,60}\bcheck milestone\b", r"left to close",
                           r"LOOP_INTEGRATED"),
                 "Pull requests": (r"`draft:=true`", r"action=comment"),
                 "Pipelines": (r"`manual`", r"`waiting_approval`", r"waiting for a person's approval", r"`deliver`",
-                              r"`publish`", r"\bStep 0\b"),
+                              r"`publish`", r"\bStep 0\b",
+                              r"`pipelines/<id>`[^.]*`skipped`[^.]*\bno job ran\b[^.]*\bnever\b[^.]*\bpassed\b"),
                 "Captures": (r"\bpaths?\b", r"\btoken\b", r"(?i)\b(no|never)\b"),
                 "Merge": (r"\bmechanic\b", r"`skillead plombir merge\b", r"\balone\b",
                           r"(?i)\bformer (commit|head)\b.{0,200}\bexit 1\b", r"`publish`",  # its own push, not read yet
-                          r"`BLOCKED`[^.]*\bexit code\b|\bexit code\b[^.]*`BLOCKED`"),
+                          r"`BLOCKED`[^.]*\bexit code\b|\bexit code\b[^.]*`BLOCKED`", job_ran),
                 "Refusal": (r"refused the token", r"stopped: branch", r"\bgit push\b", r"(?i)\bnever\b"),
                 "No answer": (r"🐢", r"\bmerged\b", r"\bclosed\b"),
                 "End": (r"/skillead:milestone", r"\bclosed\b", r"\bnext\b", r"\blast message\b")}.items():
@@ -355,6 +357,9 @@ class OnPlombir(unittest.TestCase):
         with self.subTest("README.md says the loop runs on Plombir"):
             self.assertIn("v0.5.1", section)
             self.assertNotRegex(" ".join(section.split()), r"does not support Plombir")
+        with self.subTest("README.md says a merge needs a job that ran"):
+            bullet = re.search(r"(?ms)^- \*\*CI has to be on\.\*\*(.*?)(?=^- \*\*|\Z)", section)[1]
+            self.assertRegex(" ".join(bullet.split()), job_ran)
 
 
 class SectionReferences(unittest.TestCase):
