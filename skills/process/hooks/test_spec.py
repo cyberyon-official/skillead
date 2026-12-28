@@ -8,6 +8,7 @@
                `skillead branch` alone acts on an `issues/` branch
   way in       only the milestone command starts a run; what is the user's
                (main PR, default branch, an issue's milestone) stays theirs
+  main PR      a draft that closes nothing until the final checks pass on it
 """
 import re
 import shutil
@@ -174,6 +175,119 @@ class OneWayIn(unittest.TestCase):
         self.assertIn("milestone_id=", cells["GitLab"])
         self.assertNotRegex(cells["Plombir"], r"--milestone|milestone_id")
         self.assertNotRegex(text, r"gh issue edit|-X PUT")
+
+
+class MainPr(unittest.TestCase):
+    MARK = "skillead:checked"
+    STOP = "BLOCKED: main PR"
+
+    def flat(self, text):
+        return " ".join(text.split())
+
+    def rules(self):
+        """Raw text of each numbered rule of § Milestone."""
+        text = "\n".join(L.section(L.read_text(SKILL / "SKILL.md"), "Milestone"))
+        parts = re.split(r"(?m)^(\d+)\. (?=\*\*)", text)
+        return dict(zip(map(int, parts[1::2]), parts[2::2]))
+
+    def publish_in_a_milestone(self):
+        phases = re.split(r"(?m)^## ", L.read_text(SKILL / "SHIPPER.md"))
+        publish = next(phase for phase in phases if phase.startswith("Phase `publish`"))
+        others = "".join(phase for phase in phases if phase is not publish)
+        step = publish.partition("**A milestone run**")[2].partition("\n8. ")[0]
+        return self.flat(step), others
+
+    def assert_in_order(self, text, *patterns):
+        position = 0
+        for pattern in patterns:
+            found = re.compile(pattern).search(text, position)
+            self.assertIsNotNone(found, f"missing, or too early: {pattern}")
+            position = found.end()
+
+    def around(self, text, words, before=0, after=600):
+        """The text near `words`, or nothing when they are missing."""
+        start = text.find(words)
+        return "" if start < 0 else text[max(0, start - before):start + after]
+
+    def test_unchecked_work_enters_only_a_draft_that_closes_nothing(self):
+        rules = self.rules()
+        found = re.search(r"(?ms)^ *\*\*Unchecked main PR\*\*.*", rules[7])
+        paragraph = found[0] if found else ""
+        fences = re.findall(r"(?ms)^ *```.*?^ *```", paragraph)
+        draft = next((fence for fence in fences if "#<n>" in fence), "")
+        steps = self.flat(paragraph.replace(draft, "") if draft else paragraph)
+        push = "skillead branch push <integration>-checked origin/<integration>"
+        before, _, after = steps.partition(push)
+
+        with self.subTest("the PR is a draft, read back, before the push"):
+            self.assertIn(push, steps)
+            self.assert_in_order(before, r"\bclosed\b", r"\bdraft\b", r"\bread (it |them )?back\b", r"git fetch origin")
+        with self.subTest("a PR opens after the push only, as a draft"):
+            self.assert_in_order(after, r"(?i)\bno (main )?PR is open\b|\bno open (main )?PR\b", r"\bDRAFT\b")
+        with self.subTest("a fetch or a push that fails opens nothing"):
+            self.assertRegex(after, r"(?i)\b(fail|refus)")
+            self.assertRegex(after, r"(?i)\bnothing is opened\b|\bopens? (nothing|no PR)\b|\bno PR (is opened|opens)\b")
+            self.assertRegex(after, r"(?i)\bnext merge or (the next )?(re)?start\b")
+        with self.subTest("a failure does not stop the run"):
+            failure = self.around(steps, "🐢 main PR —", before=200, after=400)
+            self.assertRegex(failure, r"(?i)\b(goes on|continues)\b")
+            self.assertIn("`integrated:`", failure)
+        with self.subTest("the text of an unchecked PR"):
+            self.assertIn("#<n>", draft)
+            self.assertRegex(self.flat(draft), r"(?i)\bnot (yet )?checked\b")
+            self.assertNotIn(self.MARK, draft)
+            self.assertNotRegex(draft, r"(?i)\b(clos(e[sd]?|ing)|fix(e[sd]|ing)?|resolv(e[sd]?|ing)|"
+                                       r"implement(s|ed|ing)?):?\s+(issues?\s+)?(\S*[#!]|https?:)")
+        with self.subTest("the main PR skips no queued issue"):
+            self.assertRegex(self.flat(rules[4]), r"any other open PR whose text closes|main PR[^.]{0,40} skips no\b|"
+                                                  r"\b(but|except|save) the main PR\b")
+
+    def test_only_the_final_checks_make_a_pr_checked(self):
+        publish, others = self.publish_in_a_milestone()
+        with self.subTest("publish alone writes the mark, then marks the PR ready"):
+            self.assertNotIn(self.MARK, others)
+            self.assert_in_order(publish, r"skillead branch push <integration>-checked <certified sha>", self.MARK,
+                                 r"\bread (it |them )?back\b", r"\bready\b")
+        with self.subTest("a refused push of publish is no main PR stop"):
+            self.assertIn(self.STOP, publish)
+            self.assertIn("`BLOCKED <deliver.md>`", publish)
+            cause = re.split(r"[.;] ", publish.partition(self.STOP)[0])[-1]
+            cause = re.sub(r"\b(after|but|not|except|save) (for )?the push\b", "", cause)
+            self.assertNotRegex(cause, r"\bpush\b")
+        with self.subTest("a main PR stop is the branch stop, without a fix lot"):
+            closing = self.flat("\n".join(L.section(L.read_text(SKILL / "SKILL.md"), "Closing")))
+            stop = self.around(closing, self.STOP)
+            self.assertRegex(stop, r"\b(no|never a|without a) fix lot\b")
+            self.assertIn("stopped: branch — main PR —", stop)
+
+        readme = "\n".join(L.section(L.read_text(PLUGIN / "README.md"), "Run a milestone"))
+        entry = re.search(r"(?ms)^\*\*Main PR\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))
+        first = r"first (merged issue|merge\b|issue (is )?merged)"
+        final = r"(final checks|full gates)"
+        checked = r"(?<![\w-])checked\b"
+        for name, text in (("README.md", readme), ("CONTEXT.md", entry[1] if entry else "")):
+            with self.subTest(name):
+                self.assertRegex(self.flat(text), rf"(?i)\bdraft\b[^.]*{first}|{first}[^.]*\bdraft\b")
+                self.assertRegex(self.flat(text), rf"(?i){checked}[^.]*{final}|{final}[^.]*{checked}")
+
+    def test_work_remains_until_it_is_merged_or_checked(self):
+        rules = {number: self.flat(rule) for number, rule in self.rules().items()}
+        with self.subTest("checked means the mark names the head's sha"):
+            definition = self.around(rules[2], self.MARK, before=250, after=250)
+            self.assertRegex(definition, r"(?i)\bchecked\*\*")
+            self.assertRegex(definition, r"\bhead\b")
+        for number in (1, 3, 8):
+            with self.subTest("what remains decides", rule=number):
+                self.assertRegex(rules[number], r"\bremains?\b")
+                self.assertNotRegex(rules[number], r"\bissue (is )?(not )?delivered\b")
+        with self.subTest("what remains goes to the closing"):
+            self.assertRegex(rules[8], r"\bremains?\b[^.;]*→ the closing\b")
+        for number in (3, 8):
+            with self.subTest("the user learns what was merged unchecked", rule=number):
+                self.assertRegex(rules[number], r"\bmerged unchecked\b.{0,300}\bstill open\b")
+        with self.subTest("a start does not redo what it reports as merged unchecked"):
+            self.assertRegex(rules[3], r"\bmerged unchecked\b.{0,200}\b(out of|not in) `queue:`|"
+                                       r"`queue:`.{0,100}\b(minus|without)\b.{0,100}\bmerged unchecked\b")
 
 
 class SectionReferences(unittest.TestCase):

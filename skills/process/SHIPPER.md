@@ -261,13 +261,28 @@ verdict included.
    first error lines, and `inherited` when the same job is red on
    `<default>`.
    **A milestone run** (your prompt says so): this replaces the head and the
-   title above, and completes the text. `skillead branch push
-   <integration>-checked <certified sha>`, a failure handled as at `deliver`
-   step 3, with `BLOCKED <deliver.md>`. The main PR
-   your prompt names is still open → rewrite its title and text; else open
-   one from that head to `<default>`, DRAFT in draft
-   mode, ready in autonomous mode. Title `milestone <title>: <k> issues`.
-   Text: the milestone, then one section per `integrated:` issue as above
+   title above, and completes the text. Read afresh the main PRs your prompt
+   names: none is open, one is merged and no lot remains (SKILL.md § Milestone,
+   rule 2) → open none, say so in `deliver.md`. Else, in this order:
+   - `skillead branch push <integration>-checked <certified sha>`, a failure
+     handled as at `deliver` step 3, with `BLOCKED <deliver.md>`.
+   - One of these PRs is still open → rewrite its title and text; else open
+     one from that head to `<default>`, DRAFT in draft mode, ready in
+     autonomous mode. The text, below, holds the mark
+     `<!-- skillead:checked <certified sha> -->`.
+   - The PR, read back: its head is the certified sha and its text holds the mark.
+   - Autonomous mode, and it is a draft → mark it ready (GitHub: `gh pr ready
+     <pr> -R <project>`). GitLab: remove the title's `Draft: ` prefix. Every
+     title keeps it until then; in draft mode it is never removed.
+
+   The rewrite, the opening, the reading back or the marking as ready fails
+   twice, or the head has moved since →
+   `BLOCKED: main PR — <what> — <deliver.md>`, the detail in that file.
+   Title `milestone <title>: <k> issues`, or `milestone <title>: fixes` when
+   no issue is counted.
+   Text: the milestone, one sentence saying that the final checks passed on
+   the commit `<certified sha>` and on nothing added after it, with the mark
+   beside it, then one section per `integrated:` issue as above
    (`#closing…` lots, and issues whose merge the head of a merged main PR
    already holds, neither counted nor closed),
    with `refs #<n>` in place of `closes #<n>` when that lot's own PR says
@@ -275,7 +290,7 @@ verdict included.
    with a closing keyword, then the `## Changed tests` and the inherited
    reds. Text only (your prompt says so) → no push: in the main PR, rewrite
    the `## Left out` section alone, added when missing; its title and the
-   rest of its text stay word for word. It is no longer open → open none, say so in
+   rest of its text, the mark included, stay word for word. It is no longer open → open none, say so in
    `deliver.md`.
 8. Report `<report-dir>/deliver.md`: MR URL, gates, QA verdict,
    captures, pipeline state. End: `DELIVERED <deliver.md>`.
