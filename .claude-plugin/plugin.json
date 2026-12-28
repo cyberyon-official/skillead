@@ -1,7 +1,7 @@
 {
   "name": "skillead",
   "displayName": "skillead",
-  "version": "0.19.1",
+  "version": "1.0.0",
   "description": "From a loose need to a merged change: /issue writes minimal, need-only issues; /skillead:milestone implements those of one milestone autonomously, with a reviewed contract, diff review, an integration branch, QA and one main PR that you merge.",
   "author": {
     "name": "Guillaume Chauvet",
