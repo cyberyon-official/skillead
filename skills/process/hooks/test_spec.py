@@ -9,7 +9,9 @@
   way in       only the milestone command starts a run; what is the user's
                (main PR, default branch, an issue's milestone) stays theirs
   main PR      a draft that closes nothing until the final checks pass on it
+  Plombir      PLOMBIR.md keeps its rules, and every agent is handed them
 """
+import ast
 import re
 import shutil
 import sys
@@ -173,7 +175,7 @@ class OneWayIn(unittest.TestCase):
         cells = dict(zip((title.split(" ")[0] for title in table[0]), rows[0]))
         self.assertIn("--milestone", cells["GitHub"])
         self.assertIn("milestone_id=", cells["GitLab"])
-        self.assertNotRegex(cells["Plombir"], r"--milestone|milestone_id")
+        self.assertRegex(cells["Plombir"], r"`create .*--milestone")
         self.assertNotRegex(text, r"gh issue edit|-X PUT")
 
 
@@ -288,6 +290,71 @@ class MainPr(unittest.TestCase):
         with self.subTest("a start does not redo what it reports as merged unchecked"):
             self.assertRegex(rules[3], r"\bmerged unchecked\b.{0,200}\b(out of|not in) `queue:`|"
                                        r"`queue:`.{0,100}\b(minus|without)\b.{0,100}\bmerged unchecked\b")
+
+
+class OnPlombir(unittest.TestCase):
+    def rule(self, name):
+        """PLOMBIR.md's rule `- **<name>** …` on one line, or nothing when it is missing."""
+        text = L.read_text(SKILL / "PLOMBIR.md")
+        found = re.search(rf"(?ms)^- \*\*{name}\*\*(.*?)(?=^- \*\*|^#|\Z)", text)
+        return " ".join(found[1].split()) if found else ""
+
+    def test_on_plombir_the_loop_follows_its_own_rules(self):
+        skill, rules = L.read_text(SKILL / "SKILL.md"), L.read_text(SKILL / "PLOMBIR.md")
+        usage = ast.get_docstring(ast.parse(L.read_text(HOOKS / "plombir.py")))
+        verbs = set(re.findall(r"^\s*plombir\.py ([a-z]+)", usage, re.M))
+        named = set(re.findall(r"`skillead plombir ([a-z]+)", rules + skill))
+        with self.subTest("each command named exists"):
+            self.assertLessEqual({"api", "start", "merge", "project"}, named)
+            self.assertLessEqual(named, verbs)
+
+        with self.subTest("SKILL.md hands the rules to every spawn"):
+            step = skill[skill.index("## Step 0 "):]
+            forge = " ".join(re.search(r"(?ms)^- \*\*Forge\*\*(.*?)(?=^- \*\*)", step)[1].split())
+            self.assertIn("PLOMBIR.md", forge)
+            self.assertRegex(forge, r"\b(every|each) spawn\b")
+            self.assertNotIn("<gh|glab>", skill)
+        with self.subTest("a self-hosted GitHub or GitLab reads the line to add"):
+            self.assertIn("- Forge: gitlab", forge)
+            self.assertIn("- Forge: github", forge)
+        for name, text in (("PLOMBIR.md", rules), ("RECON.md", L.read_text(PLUGIN / "skills" / "issue" / "RECON.md"))):
+            with self.subTest("a text that starts with @ is not read as a file", place=name):
+                self.assertRegex(" ".join(text.split()), r"starts with `@`.{0,200}:='\"@")
+        milestone = "\n".join(L.section(skill, "Milestone"))
+        for name, text in (
+                ("§ Milestone, rule 1", re.search(r"(?ms)^1\. (.*?)^2\. ", milestone)[1]),
+                ("§ Milestone, rule 8", re.search(r"(?ms)^8\. (.*)", milestone)[1]),
+                ("step 4 (e)", re.search(r"(?ms)^ *\(e\) (.*?)\n\n", skill)[1]),
+                ("§ Rules", "\n".join(L.section(skill, "Rules")))):
+            with self.subTest("SKILL.md points to the rules", place=name):
+                self.assertIn("PLOMBIR.md", text)
+
+        for name, patterns in {
+                "Project": (r"`skillead plombir project`", r"`origin`", r"\bclone\b", r"\bhost\b", r"\blast two parts\b"),
+                "Start": (r"\bstart\b.{0,200}\b(before|then)\b.{0,60}\bcheck milestone\b", r"left to close",
+                          r"LOOP_INTEGRATED"),
+                "Pull requests": (r"`draft:=true`", r"action=comment"),
+                "Pipelines": (r"`manual`", r"`waiting_approval`", r"waiting for a person's approval", r"`deliver`",
+                              r"`publish`", r"\bStep 0\b"),
+                "Captures": (r"\bpaths?\b", r"\btoken\b", r"(?i)\b(no|never)\b"),
+                "Merge": (r"\bmechanic\b", r"`skillead plombir merge\b", r"\balone\b",
+                          r"(?i)\bformer (commit|head)\b.{0,200}\bexit 1\b", r"`publish`",  # its own push, not read yet
+                          r"`BLOCKED`[^.]*\bexit code\b|\bexit code\b[^.]*`BLOCKED`"),
+                "Refusal": (r"refused the token", r"stopped: branch", r"\bgit push\b", r"(?i)\bnever\b"),
+                "No answer": (r"🐢", r"\bmerged\b", r"\bclosed\b"),
+                "End": (r"/skillead:milestone", r"\bclosed\b", r"\bnext\b", r"\blast message\b")}.items():
+            for pattern in patterns:
+                with self.subTest("PLOMBIR.md keeps its rule", rule=name, pattern=pattern):
+                    self.assertRegex(self.rule(name), pattern)
+
+        glossary = re.search(r"(?ms)^\*\*Main PR\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))[1]
+        with self.subTest("CONTEXT.md says who closes the issues"):
+            self.assertRegex(glossary, r"\bPlombir\b[^.]*\bnext start\b|\bnext start\b[^.]*\bPlombir\b")
+        readme = L.read_text(PLUGIN / "README.md")
+        section = re.search(r"(?ms)^### Plombir Git\n(.*?)(?=^##)", readme)[1]
+        with self.subTest("README.md says the loop runs on Plombir"):
+            self.assertIn("v0.5.1", section)
+            self.assertNotRegex(" ".join(section.split()), r"does not support Plombir")
 
 
 class SectionReferences(unittest.TestCase):

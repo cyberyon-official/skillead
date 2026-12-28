@@ -134,7 +134,7 @@ edits or accepts in chat; apply edits to the draft file without
 re-scoping what was accepted, then print the amended draft in full and
 wait for the user's go again. Nothing is created before this go.
 
-**Milestone**, on GitHub and GitLab only. With the draft or drafts, ask one
+**Milestone.** With the draft or drafts, ask one
 question for all of them: which open milestone do they go in? The choices:
 each open milestone of the recon report, a new one (the user gives or
 accepts its title), or "none for now": the loop does not take an issue until
