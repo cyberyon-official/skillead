@@ -226,7 +226,7 @@ they have a run to finish.
 | Skill | What it does |
 |---|---|
 | `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions and, on GitHub and GitLab, picks the milestone the issue goes in, a new one or none for now; only the publisher agent creates it (hook-enforced). |
-| `/skillead:milestone` | The only command that starts the loop: see [Run a milestone](#run-a-milestone). Implements the open issues of one milestone autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch; at the closing, full gates and QA, then one main PR to the default branch, which you merge. Issue 42 is built on the branch `issues/42`: when a branch the loop did not create has that name, the loop leaves it alone, sets the issue aside, tells you which branch to rename or delete, and goes on with the others. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, with one exception: `blocked-waiting`, once the loop's question has an answer. When the loop has a question, it asks in a comment on the issue, adds that label and goes on with the issues that do not depend on it. Answer in a comment on the issue: the loop takes it up again when it picks its next issue, or when you start the milestone again on the same machine. It reads only the answers of people who can write to the project, and marks them 👀. Signed in to the forge as a bot or an app, the loop cannot ask: its questions do not count. |
+| `/skillead:milestone` | The only command that starts the loop: see [Run a milestone](#run-a-milestone). Implements the open issues of one milestone autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch. One main PR to the default branch opens as a draft at the first merged issue; the full gates and the QA check it at the closing, then you merge it. Issue 42 is built on the branch `issues/42`: when a branch the loop did not create has that name, the loop leaves it alone, sets the issue aside, tells you which branch to rename or delete, and goes on with the others. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, with one exception: `blocked-waiting`, once the loop's question has an answer. When the loop has a question, it asks in a comment on the issue, adds that label and goes on with the issues that do not depend on it. Answer in a comment on the issue: the loop takes it up again when it picks its next issue, or when you start the milestone again on the same machine. It reads only the answers of people who can write to the project, and marks them 👀. Signed in to the forge as a bot or an app, the loop cannot ask: its questions do not count. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
 | `qa` | The QA executor's method: drive the real app, spawn Breakers on hostile inputs, return GO / NO-GO. |
@@ -258,20 +258,31 @@ under 15 lines, ask for it directly: it needs neither.
   blockers first, with or without `ready-for-agent`. It leaves out an issue
   with a label starting with `blocked` (but `blocked-waiting` once its
   question is answered), one blocked by an issue still open and not
-  delivered in this milestone, and one that already has an open PR: it names
+  merged into this milestone's branch, and one that already has an open PR: it names
   the PR and leaves it open. Merge it or close it, then start the milestone
   again. If the PR targets a `loop/<date>` branch, say "merge the drafts"
-  instead of merging it yourself.
+  instead of merging it yourself. If a PR from an `issues/<number>` or
+  `agent/issue-<number>` branch targets the default branch, close it: merging it
+  would skip the final gates and QA.
 - **What you get**: each issue has its own reviewed PR, which the loop
-  merges into the milestone's branch. After the full gates and the QA, one
-  main PR opens to the default branch. It lists the issues delivered and
-  those left out, with the reasons. You merge it: the loop never does, in an
-  `automerge` project too.
+  merges into the milestone's branch. One main PR to the default branch opens
+  as a draft at the first merged issue and follows each merge, with one or
+  two more CI runs each time. Its text says that the code is not checked yet
+  and lists the issues without closing them. Once the full gates and the QA
+  have passed on its exact content, its text says that it is checked, closes
+  the issues delivered and gives those left out, with the reasons; in an
+  `automerge` project, it also becomes ready. You merge it: the loop never
+  does, in an `automerge` project too. If the draft cannot be opened or
+  updated, the loop goes on, tells you, and tries again at the next merge or
+  start. At the end of the run, it stops instead if it cannot make the PR an
+  unchecked draft again, or write its final text or mark it ready. The work is
+  kept, and the same command tries again.
 - **The default branch is red**: the loop tells you and goes on with its own
   issues. It does not repair the branch: put an issue for the fix in a patch
   milestone and run that one.
 - **Branches**: milestone `1.0.0` runs on `milestones/1.0.0`, and its main
-  PR comes from `milestones/1.0.0-checked`. Each issue is built on
+  PR comes from `milestones/1.0.0-checked`. Despite its name, that branch
+  holds unchecked code until the PR's text says "checked". Each issue is built on
   `issues/<number>` (`issues/<number>-t<k>` for a task of a split issue), and
   the fixes of the closing on `issues/closing` and `issues/closing-fix-<k>`.
   Accents and special characters of the title are replaced: `R&D: v1.1` runs
@@ -291,7 +302,8 @@ under 15 lines, ask for it directly: it needs neither.
   closing needs, the loop stops there, keeps the finished issues, and the
   same command resumes it once the name is free.
 - **Draft mode**: the loop merges each finished issue into the milestone's
-  branch, and the main PR stays a draft.
+  branch, and the main PR stays a draft: its text alone tells you when it is
+  checked.
 - **An issue is left out**: only it and those that depend on it stop. The
   last message links its question, if it has one. Answer in a comment on
   the issue: a run still going takes it up when it picks its next issue.
@@ -301,8 +313,18 @@ under 15 lines, ask for it directly: it needs neither.
   to which someone has added a commit. It reads only the
   comments of people who can write to the project.
 - **The main PR is still open**: the remaining issues of the milestone join
-  it, after the gates and the QA have run again. Once it is merged or closed,
-  they go into a new one.
+  it. A PR you were about to merge becomes an unchecked draft again, until the
+  gates and the QA have passed again. A commit you add to it is not checked,
+  even if the PR still looks ready: type the same command again to have it
+  checked.
+- **You close the main PR**: before its checks, the work is kept, and a main
+  PR opens again only once they pass. After its checks, the next run with
+  open issues deletes its branches.
+- **You merge the main PR before its checks**: nothing prevents it, but that
+  code has not passed the full gates and the QA, and its issues may be closed
+  or still open. The loop tells you which ones: close those that are done, or
+  a later run takes them again. The rest of the work goes into another main
+  PR, which you merge.
 - **The loop was interrupted**: the same command resumes it. It does not
   start while another run has an issue in progress: it names that run and
   the command that finishes it.

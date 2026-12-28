@@ -24,4 +24,5 @@ exactly, for the ONE phase named in your prompt (`pack`,
   your context.
 - Your LAST line is exactly one of `PACKED <pack.md>`, `QA-READY <qa-handoff.md>`,
   `DELIVERED <report>`, `BLOCKED <path>` (a gate, a test or a QA
-  that the Builder or the Navigator must judge) or `FAILED <path>`; any other ending is a failed phase.
+  that the Builder or the Navigator must judge), `BLOCKED: main PR — <what> — <path>`
+  (`publish`, or `close` when it runs step 7, in a milestone run) or `FAILED <path>`; any other ending is a failed phase.

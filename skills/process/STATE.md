@@ -32,7 +32,7 @@ A new run keeps `mode:`, `planned:`, `done:` of a run in flight and drops
 `stopped:`; `integration:`, `integrated:` and `closing:` survive until the
 closing merges, which deletes them. In a milestone run (SKILL.md § Milestone),
 `integration:` and `integrated:` live until the main PR is merged or closed
-and delivers every `integrated:` issue. A slot's 🐢 stays while its phase is
+and no lot remains (its rule 2). A slot's 🐢 stays while its phase is
 unchanged.
 
 ## Phase times

@@ -69,7 +69,7 @@ The branch every lot of a run merges into: `milestones/<name>`, after the title 
 A group of issues the maintainer puts together on the forge, with a title and a number. Only `/skillead:milestone` starts a run, which takes the open issues of one milestone; a bug goes in a patch version's milestone. The loop never decides which issues it holds.
 
 **Main PR**:
-The closing MR of a milestone run: one PR to the default branch, which names the issues delivered and those left out. The user alone merges it, in an `automerge` project too.
+The one open PR of a milestone run to the default branch. It opens as a draft at the first merged issue and follows each merge. It is checked only when the final checks, the full gates and the QA of the closing, passed on its exact content: only then are its issues delivered, and its text closes them and names those left out. Anything added later counts as unchecked, and the run makes it a draft again before it adds work. The user alone merges it, in an `automerge` project too.
 
 **One-liner**:
 The single output line of a child agent (verdict + report path). A report copied verbatim elsewhere is a process failure.
@@ -128,7 +128,7 @@ The line of a project's `CLAUDE.md` that names the **Version** `/skillead:setup`
 - The **Orchestrator** spawns every agent; only the **QA executor** spawns agents of its own, its **Breakers**.
 - The **Navigator** and the **Driver** take turns on a step: tests, then code. A disputed test goes back to the Navigator once; the final review goes to a fresh **Reviewer**, never to the Navigator.
 - The **Contract** feeds the **Contract reviewer**, the **Navigator**, every **Builder** phase, the **Reviewer** and the **QA executor**.
-- Every **Lot** merges into the **Integration branch**; the closing runs the full **Gates** and one QA there, then opens one MR to the default branch.
+- Every **Lot** merges into the **Integration branch**; the closing runs the full **Gates** and one QA there, then opens one MR to the default branch or, in a milestone run, marks the **Main PR** as checked.
 - Child notifications always reach the **Orchestrator**, which relays only the **One-liner**.
 
 ## Flagged ambiguities
