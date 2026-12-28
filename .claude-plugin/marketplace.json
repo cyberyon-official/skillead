@@ -5,11 +5,17 @@
     "email": "contact@cyberyon.pro"
   },
   "description": "skillead: Claude Code workflows that take a loose need to a merged change.",
-  "renames": {"skillhead": "skillead"},
+  "renames": {
+    "skillhead": "skillead"
+  },
   "plugins": [
     {
       "name": "skillead",
-      "source": "./",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/cyberyon-official/skillead.git",
+        "ref": "skillead--v0.19.1"
+      },
       "description": "Portable /issue and /skillead:milestone workflows: minimal issues, then an autonomous implementation loop on one milestone, with review, QA and one main PR."
     }
   ]
