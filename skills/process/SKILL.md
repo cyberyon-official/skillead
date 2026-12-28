@@ -245,7 +245,15 @@ that run hold it.
   `git remote get-url origin` → forge + project path. GitLab →
   `glab api` (project `<group>%2F<project>`), narrowed queries;
   GitHub → `gh`. No MCP server in any agent of the loop. A checkout is matched on its remote,
-  never on its directory name.
+  never on its directory name. Any other host than `github.com` and
+  `gitlab.com` → `skillead plombir project`: it succeeds → Plombir; its
+  message starts with `Plombir:` → that message to the user, and stop; any
+  other failure → GitHub or GitLab when the host's name or the `Forge:` line
+  of the project's `CLAUDE.md` says so, else that message, and stop, saying
+  too that a self-hosted GitLab or GitHub needs the line `- Forge: gitlab` or
+  `- Forge: github` in that file. On Plombir, read `${CLAUDE_PLUGIN_ROOT}/skills/process/PLOMBIR.md`
+  now: it wins over any `gh` or `glab` of this skill and of a brief. Its path
+  is in the facts of every spawn, to be read first.
 - **Branch names** — in every run, new or resumed, before anything is
   written, spawned or armed (a milestone run: after § Milestone, rule 1):
   `skillead branch free issues/`. A milestone run without an `integration:`
@@ -428,7 +436,7 @@ run's branch no longer exists.
    on a clean checkout → `git pull --ff-only`.
 
    **Check before selecting**, on every path below: no issue is
-   selected before `skillead check issue <gh|glab> <project> <n>`
+   selected before `skillead check issue <gh|glab|plombir> <project> <n>`
    passes. A queue candidate adds the template sections (below); any
    other issue (named by its number in the invocation, a dependency of
    step 3) runs it without them: only a label
@@ -500,7 +508,7 @@ run's branch no longer exists.
 
 2. **Lock** — write `<report-dir>/issue.md` (title, body, labels): every
    phase reads it, never the forge. Then, whatever its labels, `skillead
-   check answers <gh|glab> <project> <n> >> <report-dir>/issue.md`: it puts
+   check answers <gh|glab|plombir> <project> <n> >> <report-dir>/issue.md`: it puts
    👀 on each answer and adds the loop's questions, their answers and the
    other comments of people who can write to the project. Exit 1 → `🐢 #<n>
    not started — <its stderr>`, no spawn, step 2 again at the next
@@ -630,7 +638,8 @@ run's branch no longer exists.
    (e) The forge pipeline does NOT gate the merge (user, 2026-09-22:
    "as long as it passes locally it's fine") — it runs the same trio,
    minutes to hours later, and waiting on it stalled finished work.
-   Record its id, never block on it.
+   Record its id, never block on it. On Plombir it does: `PLOMBIR.md`,
+   **Merge**.
 
    Both modes, after the merge or the draft, and at step 5: clean up
    behind the issue — everything it created, nothing else.
@@ -735,7 +744,7 @@ run's branch no longer exists.
 
    **Question** — `question.md` is no failure: never `agent-failed`. In
    every mode, in this order:
-   1. `skillead check issue <gh|glab> <project> <n>`. It says `on hold by
+   1. `skillead check issue <gh|glab|plombir> <project> <n>`. It says `on hold by
       label "<another label>"` → that hold comes first: no label, no
       comment, go to 3; the next `contract` asks. Else the label. GitHub:
       `gh label create blocked-waiting -R <project>` ("already exists" is
@@ -811,7 +820,7 @@ These rules complete the steps of this skill and win where they differ;
 an ordinary run (§ Start) never reads them.
 
 1. **Start** — right after Step 0's Forge facts, before anything that
-   writes, spawns or arms: `skillead check milestone <gh|glab> <project>
+   writes, spawns or arms: `skillead check milestone <gh|glab|plombir> <project>
    '<name>'`, the name as ONE quoted argument whatever it holds, left out
    when empty. Exit 0 → `<key> <title>`, then the `queue:` line and the
    `branch:` line. Exit 2,
@@ -822,7 +831,8 @@ an ordinary run (§ Start) never reads them.
    1 → its message to the user, in their language, with the issues of that
    run merged unchecked (rule 2), and stop. The Step 0 facts keep the name as typed, the
    title and the `branch:` line, on a resume too: `/skillead:milestone <name
-   as typed>` is the command that goes on after any stop.
+   as typed>` is the command that goes on after any stop. On Plombir, the
+   rules **Project** and **Start** of `PLOMBIR.md` come first.
 2. **Own state** — `<report-root>` = `<repo>-milestone-<key>`, beside the
    other report dirs. `<integration>` = the `integration:` line of
    `state.md`, whatever its name; none → the `branch:` line of rule 1, or
@@ -896,7 +906,7 @@ an ordinary run (§ Start) never reads them.
      user closes those that are done. This start leaves them out of `queue:`;
      a later one takes again those still open.
 4. **Selection** — from `queue:` only: no split-task path, and an issue the loop creates is not added to it. The check
-   is `skillead check issue <gh|glab> <project> <n> --blockers` with
+   is `skillead check issue <gh|glab|plombir> <project> <n> --blockers` with
    `LOOP_INTEGRATED`, then step 1's `skillead branch free`. An open PR from a
    branch `issues/<n>` or `agent/issue-<n>` of this repository, never of a
    fork, or any other open PR whose text closes the issue, the main PR never
@@ -1011,7 +1021,8 @@ an ordinary run (§ Start) never reads them.
    gives the main PR, when there is one, `#<n> — <reason>` for each
    issue left out, the issues merged unchecked, never as delivered, with
    those still open on the forge named for the user to close, and the 🐢
-   lines of the main PR.
+   lines of the main PR. On Plombir, it adds what `PLOMBIR.md`, **End** and
+   **Start**, says of the closings.
 
 ## Closing
 
@@ -1171,7 +1182,7 @@ in a relay line. Every brake handled is one line `🔧 <cause> →
   merge queue head merges, after its check, and never a lot with
   comply beyond listed FPs, an unpaid shape or a review not
   converged. A pipeline pending or red does NOT hold a merge whose
-  local gate is green. "Merge the drafts" covers only this session's MRs;
+  local gate is green, except on Plombir (`PLOMBIR.md`, **Merge**). "Merge the drafts" covers only this session's MRs;
   a `[… not converged]` one, or another session's, is named back and needs its own yes.
 - A fix to the repo's environment docs (the verify skill, a launch
   pack line) found during the loop never opens its own MR: agents

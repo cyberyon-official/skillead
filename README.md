@@ -113,16 +113,15 @@ What the machine remembers, and where: [`SECURITY.md`](SECURITY.md).
 
 | Platform | Skills | Needs |
 |---|---|---|
-| Claude Code | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
-| GitHub Copilot CLI | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, `process` and `milestone`, a signed-in `gh` or `glab`. For `issue` on a Plombir project, a [declared instance](#plombir-git) instead. For `setup`, `issue`, `process` and `milestone`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa`, `process` and `milestone` on a web UI, the `chrome-devtools` MCP server. |
+| Claude Code | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`, Python ≥ 3.10, `gh` or `glab`. For `issue`, `process` and `milestone` on a Plombir project, a [declared instance](#plombir-git) instead of `gh` or `glab`. On Windows, Git for Windows: Claude Code runs hooks and its Bash tool under Git Bash. |
+| GitHub Copilot CLI | `setup`, `issue`, `process`, `milestone`, `loop-issues`, `qa`, `ponytail`, `ponytail-review`, `quality-bar`, `quality-bar-review` | `git`. For `issue`, `process` and `milestone`, a signed-in `gh` or `glab`. On a Plombir project, a [declared instance](#plombir-git) instead. For `setup`, `issue`, `process` and `milestone`, for `guarded_repos`, and for `qa` when it launches the app itself, Python ≥ 3.10, and Git for Windows on Windows. For `qa`, `process` and `milestone` on a web UI, the `chrome-devtools` MCP server. |
 
 ### Plombir Git
 
 `/skillead:setup` sets up a project hosted on GitHub, GitLab or a
 [Plombir Git](https://github.com/Nettechnologys/plombir-git) instance, and
-`/skillead:issue` creates issues on all three. `process` does not
-support Plombir yet. Declare your instance once, in this file of your home
-folder:
+`/skillead:issue` and `/skillead:milestone` work on all three. Declare your
+instance once, in this file of your home folder:
 
 - Linux and macOS: `~/.skillead/plombir.json`
 - Windows: `%USERPROFILE%\.skillead\plombir.json`
@@ -142,6 +141,20 @@ alone (`chmod 600 ~/.skillead/plombir.json` on Linux and macOS) and never
 put it in a repository. skillead reads one instance, and does not go
 through the proxy set in your environment. `setup` needs no token: the
 address is enough for it to recognise a project.
+
+`/skillead:milestone` needs Plombir v0.5.1 or later, and starts nothing on an
+older instance. What differs from GitHub and GitLab:
+
+- **CI has to be on.** The loop merges a PR only once its pipeline has passed.
+  Without a pipeline, or while one waits for a person's approval, it waits and
+  tells you.
+- **Issues close at the next start.** Plombir closes none when you merge the
+  main PR: the loop does, the next time you type `/skillead:milestone` on the
+  project, whatever the milestone. It names those it could not close.
+- **`origin` has to be the project of the milestone.** The loop does not start
+  from a clone whose `upstream` is another project.
+- **What the token may not do stops the loop.** It tells you what the instance
+  refused and what to do, and never tries another way.
 
 `setup` adds a pipeline, `.plombir-git-ci.yml`, that runs the merge gate on
 every push:
@@ -225,7 +238,7 @@ they have a run to finish.
 
 | Skill | What it does |
 |---|---|
-| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions and, on GitHub and GitLab, picks the milestone the issue goes in, a new one or none for now; only the publisher agent creates it (hook-enforced). |
+| `/skillead:issue` | Turns a need described in bulk into one minimal, need-only issue on GitHub, GitLab or Plombir Git. An agent checks it does not exist yet; a scoper writes it, a reviewer judges it (3 rounds max); the human settles implicit decisions and picks the milestone the issue goes in, a new one or none for now; only the publisher agent creates it (hook-enforced). |
 | `/skillead:milestone` | The only command that starts the loop: see [Run a milestone](#run-a-milestone). Implements the open issues of one milestone autonomously, each phase in a fresh agent: a contract reviewed before any code, its tests written and seen failing by a Navigator, the code by a Builder who cannot change them, diff review (3 rounds max), merge into the run's integration branch. One main PR to the default branch opens as a draft at the first merged issue; the full gates and the QA check it at the closing, then you merge it. Issue 42 is built on the branch `issues/42`: when a branch the loop did not create has that name, the loop leaves it alone, sets the issue aside, tells you which branch to rename or delete, and goes on with the others. Shows the agent time each issue took, per role, pauses included, with an estimate of the time pairing took. Never starts an issue with a label starting with `blocked`, with one exception: `blocked-waiting`, once the loop's question has an answer. When the loop has a question, it asks in a comment on the issue, adds that label and goes on with the issues that do not depend on it. Answer in a comment on the issue: the loop takes it up again when it picks its next issue, or when you start the milestone again on the same machine. It reads only the answers of people who can write to the project, and marks them 👀. Signed in to the forge as a bot or an app, the loop cannot ask: its questions do not count. |
 | `ponytail`, `ponytail-review` | What to cut: speculative abstractions, reinvented stdlib, needless dependencies. Loaded by the builder and the reviewer. |
 | `quality-bar`, `quality-bar-review` | The author-side and reviewer-side quality checklists. |
@@ -248,7 +261,8 @@ they have a run to finish.
 ```
 
 The number is the last one in the milestone's web address, on GitHub or
-GitLab. Without a name, the command lists the open milestones and stops.
+GitLab. On Plombir, it is the one the list shows. Without a name, the command
+lists the open milestones and stops.
 
 This is the only way to start the loop. Every issue goes in a milestone, and
 a bug goes in the milestone of a patch version, such as `1.0.1`. For a fix
@@ -287,7 +301,7 @@ under 15 lines, ask for it directly: it needs neither.
   the fixes of the closing on `issues/closing` and `issues/closing-fix-<k>`.
   Accents and special characters of the title are replaced: `R&D: v1.1` runs
   on `milestones/R-D-v1.1`. When no valid name is left, the milestone's
-  number is used on GitHub, its global id on GitLab. A CI filter or a branch
+  number is used on GitHub, its global id on GitLab and Plombir. A CI filter or a branch
   protection on `agent/*` or `loop/*` does not cover these names: add
   `issues/*` and `milestones/*` to it. A protection must let the loop push
   to both, rewrite `issues/*` and delete both. A run begun without a
@@ -337,8 +351,8 @@ under 15 lines, ask for it directly: it needs neither.
   PR and the default branch, and stops if the new run needs that name.
 - **Your own permission rules**: for an unattended run, allow
   `Skill(skillead:milestone)` and `Skill(skillead:process)`, which it loads,
-  and the commands your project needs (its gates, `git`, `gh` or `glab`), or
-  the run may stop on a permission prompt.
+  and the commands your project needs (its gates, `git`, `skillead`, and `gh` or
+  `glab` except on Plombir), or the run may stop on a permission prompt.
 
 ## Start a project
 

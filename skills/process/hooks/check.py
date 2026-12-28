@@ -2,7 +2,7 @@
 """Mechanical checks of the loop; exit 2 = refused, reason on stderr.
 
 Exit 1 = forge or usage error, never a refusal.
-  check.py issue <gh|glab> <project> <n> [--blockers | <template section>…]
+  check.py issue <gh|glab|plombir> <project> <n> [--blockers | <template section>…]
     A label starting with `blocked`, in any case, refuses first; only
     `blocked-waiting` passes, once the loop's latest question has an answer.
     Then an open blocker that waits, direct or not, refuses. No section
@@ -10,10 +10,10 @@ Exit 1 = forge or usage error, never a refusal.
     --blockers → every open direct blocker refuses too, not the template.
     LOOP_INTEGRATED="<n>…": blockers merged into the run's integration
     branch, still open on the forge until the closing MR, count as done.
-  check.py answers <gh|glab> <project> <n>
+  check.py answers <gh|glab|plombir> <project> <n>
     WRITES on the forge: 👀 on each answer. Then prints the loop's questions
     and the comments of people who can write, for issue.md.
-  check.py milestone <gh|glab> <project> [<number or title>]
+  check.py milestone <gh|glab|plombir> <project> [<number or title>]
     Prints `<key> <title>`, the `queue:` line (its open issues), then the
     `branch:` line, a name Git and a shell accept. The key is unique in the
     project. Refuses unless one open milestone fits.
@@ -38,6 +38,7 @@ from urllib.parse import quote
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as L  # noqa: E402
+import plombir  # noqa: E402
 
 USAGE = "usage: check.py issue|answers|milestone|contract|overlap …"
 NEED_ID = re.compile(r"(?<!\w)N[0-9]+(?!\w)")
@@ -46,7 +47,7 @@ QUESTION = "<!-- skillead:question -->"
 LOOP_NOTE = "<!-- skillead:loop -->"
 BLOCKED_BY = re.compile(r"(?i)(?:blocked by|bloquée? par) #([0-9]+)")
 # Never a bare 404: an issue number can hold it.
-NO_SUCH_ISSUE = {"gh": "Could not resolve to an issue", "glab": "(HTTP 404)"}
+NO_SUCH_ISSUE = {"gh": "Could not resolve to an issue", "glab": "(HTTP 404)", "plombir": plombir.NO_SUCH_ISSUE}
 
 
 # ---------------------------------------------------------------- issue
@@ -68,20 +69,27 @@ def ask_forge(argv: list):
 def issue_json(forge: str, project: str, n: str) -> dict:
     """{body, open, labels} of issue n of project on forge; Fail on any forge error."""
     if forge == "gh":
-        argv = ["gh", "issue", "view", n, "-R", project, "--json", "body,state,labels"]
+        data = ask_forge(["gh", "issue", "view", n, "-R", project, "--json", "body,state,labels"])
     elif forge == "glab":
-        argv = ["glab", "api", f"projects/{project}/issues/{n}"]
+        data = ask_forge(["glab", "api", f"projects/{project}/issues/{n}"])
+    elif forge == "plombir":
+        data = plombir.ask("GET", f"{plombir.repository(project)}/issues/{n}")
     else:
         raise L.Fail(f"unknown forge: {forge}")
-    data = ask_forge(argv)
     try:
-        labels = [label["name"] for label in data["labels"]] if forge == "gh" else data["labels"]
+        labels = data["labels"]
+        if forge == "gh":
+            labels = [label["name"] for label in labels]
+        elif forge == "plombir":  # a JSON text, null when there is none
+            labels = [] if labels is None else json.loads(labels)
         if not isinstance(labels, list) or not all(isinstance(name, str) for name in labels):
             raise TypeError("labels")
-    except (KeyError, TypeError):  # unknown labels never read as "not blocked"
+    except (KeyError, TypeError, ValueError):  # unknown labels never read as "not blocked"
         raise L.Fail(f"{forge}: unreadable answer for #{n}")
     if forge == "gh":
         return {"body": data.get("body") or "", "open": data.get("state") == "OPEN", "labels": labels}
+    if forge == "plombir":
+        return {"body": data.get("body") or "", "open": data.get("state") == "open", "labels": labels}
     return {"body": data.get("description") or "", "open": data.get("state") == "opened", "labels": labels}
 
 
@@ -136,6 +144,20 @@ def writers(forge: str, project: str, authors: set) -> set:
     if forge == "gh":
         members = forge_list(forge, f"repos/{project}/collaborators?affiliation=all")
         return authors & {m["id"] for m in members if m["permissions"]["push"] and m["type"] == "User"}
+    if forge == "plombir":
+        path = plombir.repository(project)
+        repository = plombir.ask("GET", path)
+        able = [m for m in forge_list(forge, f"{path}/collaborators")
+                if m["permission"] in ("write", "admin") and not m["is_bot"]]
+        if repository.get("org_id") is None:
+            able.append({"user_id": repository["owner_id"]})
+        else:
+            organization = f"/api/v1/orgs/{quote(project.split('/')[0])}"
+            able += [m for m in forge_list(forge, f"{organization}/members") if m["role"] in ("owner", "admin")]
+            for team in forge_list(forge, f"{organization}/teams"):
+                if team["permission"] in ("write", "admin"):
+                    able += forge_list(forge, f"{organization}/teams/{team['id']}/members")
+        return authors & {m["user_id"] for m in able}  # `id` is the row's, not the account's
     members = forge_list(forge, f"projects/{project}/members/all?show_seat_info=false")
     able = authors & {m["id"] for m in members if m["access_level"] >= 30 and m["state"] == "active"}
     return {number for number in able if not ask_forge([forge, "api", f"users/{number}"])["bot"]}
@@ -154,6 +176,13 @@ def thread(forge: str, project: str, n: str) -> list:
             page = ask_forge([forge, "api", issue])["web_url"] if notes else ""
             comments = [{"id": c["id"], "body": c["body"], "url": f"{page}#note_{c['id']}", "by": c["author"]}
                         for c in notes]
+        elif forge == "plombir":
+            address, _ = plombir.instance()
+            comments = [{"id": c["id"], "body": c["body"],
+                         "url": c.get("html_url") or f"comment {c['id']} of #{n} on {address}",
+                         "by": {"id": c["author_id"], "username": c["author"]}}
+                        for c in forge_list(forge, f"{plombir.repository(project)}/issues/{n}/comments")
+                        if not c.get("author_bot_owner") and not c.get("original_author")]
         else:
             raise L.Fail(f"unknown forge: {forge}")
         comments = [c for c in comments if not c["body"].startswith(LOOP_NOTE)]
@@ -182,6 +211,10 @@ def check_answers(forge: str, project: str, n: str) -> None:
             ask_forge(["gh", "api", "-X", "POST", f"repos/{project}/issues/comments/{entry['id']}/reactions",
                        "-f", "content=eyes"])
             continue
+        if forge == "plombir":
+            plombir.ask("POST", f"{plombir.repository(project)}/issues/comments/{entry['id']}/reactions",
+                        {"content": "eyes"})
+            continue
         emoji = f"projects/{project}/issues/{n}/notes/{entry['id']}/award_emoji"
         if not any(e.get("name") == "eyes" for e in forge_list(forge, emoji)):
             ask_forge(["glab", "api", "-X", "POST", emoji, "-f", "name=eyes"])
@@ -198,6 +231,11 @@ def check_answers(forge: str, project: str, n: str) -> None:
 
 def forge_list(forge: str, path: str) -> list:
     """Every entry of a forge list, one request per page until an empty page."""
+    if forge == "plombir":  # its lists without pages ignore `page`
+        answer = plombir.get(path)
+        if not isinstance(answer, list):
+            raise L.Fail(f"{forge}: unreadable answer to `{path}`")
+        return answer
     entries = []
     for page in itertools.count(1):
         request = f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}"
@@ -217,6 +255,9 @@ def check_milestone(forge, project, name=""):
         # A project and a group milestone can share an iid, never an id.
         number, key, base = "iid", "id", f"projects/{project}"
         listing = "milestones?state=active&include_ancestors=true"
+    elif forge == "plombir":
+        number, key, base = "id", "id", plombir.repository(project)
+        listing = "milestones?state=open"
     else:
         raise L.Fail(f"unknown forge: {forge}")
     try:
@@ -238,9 +279,13 @@ def check_milestone(forge, project, name=""):
         raise L.Refuse(f'"{name}" fits several open milestones — type /skillead:milestone '
                        f"with the number or title only one of them has:{choices(matches)}")
     shown, title, unique = matches[0]
-    held_by = f"milestone={shown}&state=open" if forge == "gh" else f"milestone={quote(title, safe='')}&state=opened"
+    held_by = {"gh": f"milestone={shown}&state=open", "glab": f"milestone={quote(title, safe='')}&state=opened",
+               "plombir": "state=open&per_page=100"}[forge]  # no filter by milestone there
     try:
-        queue = [f"#{i[number]}" for i in forge_list(forge, f"{base}/issues?{held_by}") if "pull_request" not in i]
+        issues = forge_list(forge, f"{base}/issues?{held_by}")
+        if forge == "plombir":
+            issues = [i for i in issues if i["milestone_id"] == unique]
+        queue = [f"#{i['iid' if forge == 'glab' else 'number']}" for i in issues if "pull_request" not in i]
     except (KeyError, TypeError):
         raise L.Fail(f"{forge}: unreadable issues of milestone {shown} {title}")
     if not queue:
