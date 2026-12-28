@@ -1,9 +1,8 @@
 # state.md — the loop's memory
 
 `<report-root>/state.md` is the only state a loop keeps between turns,
-compactions and sessions: the command that started the run
-(`/skillead:process` or `/skillead:milestone`) resumes from it in a fresh
-session. This file is its one grammar. SKILL.md and RENDEZVOUS.md say *when*
+compactions and sessions: a fresh session resumes from it, with the command
+that SKILL.md § Start gives for the run. This file is its one grammar. SKILL.md and RENDEZVOUS.md say *when*
 a line is written; the hooks (`skillead state …`) parse it; neither restates
 the syntax below. `test_spec.py` checks the example against the parser.
 
@@ -13,13 +12,13 @@ no other line: brakes and history go to `brakes.md`, findings to
 
 | Line | Written by | Read by |
 |---|---|---|
-| `mode: run` \| `mode: drain` \| `mode: pause-until <time>` | Step 0 (new run: `run`); the user's words (SKILL.md § Rules); the closing request, or step 1's refusal of the last named issue (`drain`) | `skillead state tick` |
+| `mode: run` \| `mode: drain` \| `mode: pause-until <time>` | Step 0 (new run: `run`); a run resumed by SKILL.md § Start, case 2 (`drain`, also on « resume » and when a pause ends); the user's words (SKILL.md § Rules); the closing request, or step 1's refusal of the last named issue (`drain`) | `skillead state tick` |
 | `slot <s>: free` | Step 0, a slot's lot leaving, the end of the closing | you |
 | `slot <s>: #<n> <phase> <subagent_type> since <time>[ until <time>] — <report dir>` | `since`: every spawn; `until`: the notification that carries the phase's result (§ Phase times) | `skillead state tick` (budget 🐢, appended ` 🐢 <spent>/<budget> min`; a finished phase never ages); `tick` and `count` (the lot's `times.md`) |
 | `planned: <N> (+<k>)` | Step 0 (`+0`), each issue the loop creates (`+1`) | `skillead state count` |
 | `queue: #<n> #<m> …` | Step 1 (the run's scope), each issue the loop creates | Step 1 |
 | `done: #<n> <summary line>[ rework] — <report dir>` | Step 6, one line per lot: a lot that returns replaces its former line | `skillead state count`; the closing (the report dir) |
-| `skip: #<n> — <reason>` | Step 1 (`on hold by label "<name>" …`, `blocked by #N`, `outside template`, a refusal of `skillead branch`, or a waiting line: `waiting issue, no answer yet — <question url>`, `blocked by #<m>, a waiting issue — <question url>`), a refusal of `skillead branch` at `deliver`, step 5 (a draft failure, a question); in a milestone run, also SKILL.md § Milestone | Step 1; the last reply of a run (its waiting lines); in a milestone run, the main PR's text |
+| `skip: #<n> — <reason>` | Step 1 (`on hold by label "<name>" …`, `blocked by #N`, `outside template`, a refusal of `skillead branch`, or a waiting line: `waiting issue, no answer yet — <question url>`, `blocked by #<m>, a waiting issue — <question url>`), a refusal of `skillead branch` at `deliver`, step 5 (a draft failure, a question); SKILL.md § Start, case 2 (`not started, needs a milestone` or its present reason, kept); in a milestone run, also SKILL.md § Milestone | Step 1; the last reply of a run (its waiting lines); in a milestone run, the main PR's text |
 | `held: contract #<n> — <disk reason>` | the disk check before a new lot | the next lot's notification (retried first) |
 | `stopped: <disk\|model\|branch\|drained> — <reason>` | the loop's stops | Step 0 of the next session (dropped there) |
 | `integration: <branch>` | Step 0 (none yet: `loop/<UTC date>`); in a milestone run, only once the loop has created the branch (SKILL.md § The loop) | every phase (`<integration>`), the closing |
@@ -31,9 +30,7 @@ no other line: brakes and history go to `brakes.md`, findings to
 
 A new run keeps `mode:`, `planned:`, `done:` of a run in flight and drops
 `stopped:`; `integration:`, `integrated:` and `closing:` survive until the
-closing merges, which deletes them. A new run of `/skillead:process` keeps, of
-the `skip:` lines, only those of issues that wait for the answer to their own
-question, and adds these issues to `queue:`. In a milestone run (SKILL.md § Milestone),
+closing merges, which deletes them. In a milestone run (SKILL.md § Milestone),
 `integration:` and `integrated:` live until the main PR is merged or closed
 and delivers every `integrated:` issue. A slot's 🐢 stays while its phase is
 unchanged.

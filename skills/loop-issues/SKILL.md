@@ -1,25 +1,17 @@
 ---
 name: loop-issues
-description: Old name of /skillead:process, kept so that existing prompts still work. Use /skillead:process instead.
+description: Old name of the loop's command, starts no new run. The loop runs on a milestone — type /skillead:milestone <number or title>. This command only finishes a run already begun without a milestone.
 ---
 
-# /skillead:loop-issues is now /skillead:process
+# /skillead:loop-issues — an old command of the loop
 
 `<arguments>` below is what was typed after the command, word for word;
 it is empty when nothing was typed.
 
-1. Show this warning in the user's language, and go on without waiting
-   for an answer:
-
-   > ⚠ `/skillead:loop-issues` was renamed: the command is now
-   > `/skillead:process`. The old name still works. Next time, type
-   > `/skillead:process <arguments>`.
-
-2. Load the skill `skillead:process` with `<arguments>` and follow it.
-   They are its invocation arguments, even if it shows none once loaded:
-   never another issue, never the queue in their place. Nothing was
-   typed: load it without arguments, it resumes or selects as usual.
-3. If the skill does not load, or you are not sure of `<arguments>`, start
-   nothing: no agent, no command, never the loop from memory or from its
-   file. Say that the loop did not start and why, and show the exact
-   command to type: `/skillead:process <arguments>`.
+1. Load the skill `skillead:process` and follow its § Start, as if
+   `/skillead:process <arguments>` was typed, even if the skill shows no
+   argument once loaded.
+2. If the skill does not load, start nothing: no agent, no command, never
+   the loop from memory or from its file. Say that the loop did not start
+   and why, and show the command to type: `/skillead:milestone <number or
+   title>`.

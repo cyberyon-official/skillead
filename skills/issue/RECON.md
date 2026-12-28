@@ -24,6 +24,8 @@ Not a repo or no remote → report it, create nothing.
 | search issues | `list_issues(project_id, state="all", scope="all", search=…)` | `gh issue list --state all --search "…"` | `issues <owner/name>` lists them all: read every title |
 | list labels | `list_labels(project_id, include_ancestor_groups=true)` | `gh label list` | the other lines of `project` |
 | create | `create_issue(project_id, title, labels, description)` | `gh issue create` | `create <owner/name> <draft.md> "<label>" …` |
+| create a milestone | `glab api -X POST projects/<project>/milestones -f title='<title>'` | `gh api -X POST repos/<project>/milestones -f title='<title>'` | none |
+| create an issue in a milestone | `glab api -X POST projects/<project>/issues -f title='<title>' -F description=@<body file> -f labels='<label>,…' -f milestone_id=<id>` | `gh issue create … --milestone '<title>'` | none |
 | link dependents | `create_issue_link(link_type="is_blocked_by")`, fall back to `relates_to` on 403 | body mention only | body mention only |
 
 On Plombir, an issue is reported as the command prints it: `#<n>` and
@@ -31,13 +33,33 @@ its link, or `#<n> on <address>` when it has none. A failed command is
 reported with its message. Never open the declaration file it names,
 never ask for a token.
 
+**Milestone.** The two milestone rows use `glab` and `gh` on every platform.
+A title goes as ONE quoted argument whatever it holds, an apostrophe
+included: the quotes of the rows show its place, not how to escape it. Only
+the creation sets the milestone, never a later edit. A forge may drop it
+without an error when the account may not set it, so in this order, before
+any issue:
+
+1. The right to set it. GitHub: `gh api repos/<project> --jq
+   .permissions.push` prints `true`. GitLab: in `glab api
+   projects/<project>`, one `access_level` under `permissions` is 15 or more.
+2. The milestone, once for all drafts: found by its title among the open
+   ones or, when the prompt says "create it", created. GitLab's `<id>` is
+   the global `id`, from the creation or from `glab api --paginate
+   'projects/<project>/milestones?state=active&include_ancestors=true'`.
+
+One of them fails, or a command is refused → `PUBLISH-FAILED`, and no issue
+is created without its milestone: what failed, why, what to do, and the
+milestone if it was already created.
+
 On GitHub Copilot CLI only:
 
 - when the session has no GitLab MCP server, run the GitLab actions
   above with the `glab` CLI;
 - `skillead plombir` is
   `python3 <this file's folder>/../process/hooks/plombir.py`
-  (`python` or `py -3` on Windows).
+  (`python` or `py -3` on Windows), and `skillead check` is `check.py` in
+  the same folder.
 
 ## Forge phase
 
@@ -46,7 +68,11 @@ Search issues — all states — by the salient keywords of `$ARGUMENTS`
 (entity, feature, bug symptom — not the whole sentence), retrying once
 from a different keyword angle if empty. Read a few recent issues for
 their language and pick fitting labels from the existing list — never
-a new label; empty backlog → language from the README. On
+a new label; empty backlog → language from the README. On GitHub and
+GitLab, list the open milestones, never from the cache: `skillead check
+milestone <gh|glab> <project>` without a name (GitLab: `<project>` as
+`group%2Fproject`). Exit 2 is the normal answer, the list or none; exit 1
+is a failure, its message in the report. On
 **duplicate-open**, stop here: skip the repo phase.
 
 ## Repo phase — the briefing
@@ -79,8 +105,8 @@ ranges on signatures, never a whole file.
 
 ## Report
 
-ONE file, ≤ 80 lines — `## Forge` (labels, language, duplicate evidence: URL + one
-line per hit) then `## Briefing` (the bullets above, symbols only).
+ONE file, ≤ 80 lines — `## Forge` (labels, language, open milestones: number and
+title, duplicate evidence: URL + one line per hit) then `## Briefing` (the bullets above, symbols only).
 End with ONE line, nothing pasted:
 `RECON <duplicate-open|duplicate-closed|related|new>
 <briefing-ready|contradiction|skipped> <path>`.

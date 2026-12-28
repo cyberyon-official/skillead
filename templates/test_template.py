@@ -49,7 +49,7 @@ class Template(unittest.TestCase):
             self.assertEqual(leftovers, [], "placeholders left")
             instructions = (target / "CLAUDE.md").read_text(encoding="utf-8")
             self.assertIn("loop-issues: automerge", instructions)
-            self.assertIn("`/skillead:process`", instructions)
+            self.assertIn("`/skillead:milestone`", instructions)
             self.assertEqual((target / ".github").exists(), forge == "github")
             self.assertEqual((target / ".gitlab-ci.yml").exists(), forge == "gitlab")
             ci, setting = {"github": (".github/workflows/ci.yml", "fetch-depth: 0"),
