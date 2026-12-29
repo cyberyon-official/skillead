@@ -45,5 +45,5 @@ Rejected:
   requirements table both name it; the guard
   `copilot_packaging_matches_the_skills` fails when they differ, or when
   the skill is missing or duplicated.
-- Copilot has no skillead hook until one is written for it. The README
-  lists what differs on Copilot.
+- Copilot has no skillead hook until one is written for it. A
+  [user page](../user/copilot.md) lists what differs on Copilot.
