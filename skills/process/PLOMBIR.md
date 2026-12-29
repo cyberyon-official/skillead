@@ -26,6 +26,8 @@ text. A text that starts with `@` would be read as a file: write it as JSON,
 | comment a PR | `api POST <project> pulls/<n>/reviews action=comment body=@<file>` |
 | merge a PR | `merge <project> <n> <full sha>`, see **Merge** |
 | read a pipeline | see **Pipelines** |
+| judge the pipelines of a commit | `passed <project> <full sha>`, see **Pipelines** |
+| cancel a duplicate pipeline | `cancel <project> <pipeline id>`, see **Duplicates** |
 
 `skillead check` takes `plombir` as its forge. A link is the `html_url` of
 the answer; none → `#<n>`.
@@ -62,6 +64,30 @@ the answer; none → `#<n>`.
   the link, in `deliver.md` and to the user: never passed, never red.
   Before reporting a `success`, open `pipelines/<id>`: every job `skipped` →
   "no job ran" with the link, never passed.
+  A `canceled` row is judged by `skillead plombir passed <project> <commit>`,
+  never red from the row alone: the loop cancels its duplicates.
+  In `publish` step 7, which `close` can run too, `passed` on the certified
+  sha comes before any push, opening or rewriting, text only excepted.
+  Exit 2 → the `BLOCKED: main PR — …` of that step. Exit 1 →
+  `BLOCKED <deliver.md>`, which quotes the command, its exit 1, its message
+  and the certified sha.
+  On that exit 1, **Refusal** comes first. Otherwise, the orchestrator gives
+  the message to the user once: no fix lot, no new closing pass, no stop. The
+  `slot 1:` line stays, phase name included. At each wake-up it runs the same `passed`: exit 1 → still
+  waiting; exit 0 → the same phase again, `close` or `publish`, its step 7
+  alone, handed that `deliver.md`; exit 2 → the stop of `BLOCKED: main PR`.
+  A session that resumes meanwhile follows `SKILL.md` § Milestone, rule 3:
+  `close` runs again in full, `publish` with its `qa-handoff.md`.
+- **Duplicates** — the orchestrator alone runs this: one pass each time an
+  agent or a command that pushed or merged into `<integration>` has returned,
+  before **Unchecked main PR**, and one each time `<delivery>` was pushed,
+  rule 6, `close` and `publish` included. A pass: read
+  `api GET <project> 'pipelines?per_page=20&page=1'`, again for one minute at
+  most while the new commit has no row on its branch, then `cancel` each
+  `pending` row of these two branches. Exit 2 → nothing said. Exit 1, or a failed
+  list → one line
+  `🐢 pipeline <id, or both branches> not cancelled, or not recorded — <stderr>`.
+  The run goes on, no retry, whatever **Refusal** and **No answer** say.
 - **Captures** — as on GitHub: their paths in the report, no upload, no
   embed. Never adapt the upload command of `PRESENTATION.md`: no agent
   handles the token.
@@ -86,8 +112,9 @@ the answer; none → `#<n>`.
   the instance refused twice (its stderr says so, not a local hook) → the
   branch stop of `SKILL.md`, `stopped: branch — <stderr>`, for the main PR
   too. The user reads what was refused and what to do. Never try another
-  way. Two refusals do not stop the run: an issue `left to close` by
-  **Start**, and a deletion of the cleanup (`SKILL.md` § Milestone, rule 1).
+  way. Three refusals do not stop the run: an issue `left to close` by
+  **Start**, a deletion of the cleanup (`SKILL.md` § Milestone, rule 1), and
+  a cancellation refused in **Duplicates**.
 - **No answer** — the instance does not answer → `🐢 <stderr>`, the same call
   at the next wake-up. Look before a second `POST`: the first may have been
   done. Nothing is written as merged or closed without the `merged` or

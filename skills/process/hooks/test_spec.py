@@ -815,7 +815,10 @@ class OnPlombir(unittest.TestCase):
         named = set(re.findall(r"`skillead plombir ([a-z]+)", rules + skill))
         with self.subTest("each command named exists"):
             self.assertLessEqual({"api", "start", "merge", "project"}, named)
-            self.assertLessEqual(named, verbs)
+            self.assertLessEqual(named | {"cancel", "passed"}, verbs)
+        for verb in ("cancel", "passed"):
+            with self.subTest("the table of commands has it", command=verb):
+                self.assertRegex(rules, rf"(?m)^\|[^|\n]*\|[^|\n]*`{verb} <project> ")
 
         with self.subTest("SKILL.md hands the rules to every spawn"):
             step = skill[skill.index("## Step 0 "):]
@@ -846,17 +849,40 @@ class OnPlombir(unittest.TestCase):
                 "Pull requests": (r"`draft:=true`", r"action=comment"),
                 "Pipelines": (r"`manual`", r"`waiting_approval`", r"waiting for a person's approval", r"`deliver`",
                               r"`publish`", r"\bStep 0\b",
-                              r"`pipelines/<id>`[^.]*`skipped`[^.]*\bno job ran\b[^.]*\bnever\b[^.]*\bpassed\b"),
+                              r"`pipelines/<id>`[^.]*`skipped`[^.]*\bno job ran\b[^.]*\bnever\b[^.]*\bpassed\b",
+                              r"`canceled`.{0,120}`skillead plombir passed\b", r"`canceled`.{0,200}\bnever red\b",
+                              r"\bstep 7\b.{0,200}\bpassed\b.{0,200}\bbefore any push\b",
+                              r"(?i)\bexit 2\b.{0,120}`BLOCKED: main PR\b", r"(?i)\bexit 1\b.{0,120}`BLOCKED <deliver\.md>",
+                              r"\bno fix lot\b", r"\bno stop\b", r"(?i)\bwake-up\b.{0,200}\bexit 0\b",
+                              r"`skillead plombir passed\b.*\*\*Refusal\*\*",  # a refused token stops the run
+                              r"\bsame phase\b.{0,60}`close` or `publish`.{0,60}\bstep 7 alone\b"),
+                "Duplicates": (r"\borchestrator\b.{0,20}\balone\b", r"`<integration>`.{0,200}\bbefore \*\*Unchecked main PR\*\*",
+                               r"`<delivery>`.{0,40}\bpushed\b|\bpush\b.{0,40}`<delivery>`", r"`close`", r"`publish`",
+                               r"\bone minute\b", r"\bcancel\b.{0,60}`pending`", r"(?i)\bexit 2\b[^.]{0,20}\bnothing\b",
+                               r"(?i)\bexit 1\b.{0,120}🐢 pipeline <id\b[^`]*<stderr>",
+                               r"\brun goes on\b", r"\bno retry\b", r"\*\*Refusal\*\*", r"\*\*No answer\*\*"),
                 "Captures": (r"\bpaths?\b", r"\btoken\b", r"(?i)\b(no|never)\b"),
                 "Merge": (r"\bmechanic\b", r"`skillead plombir merge\b", r"\balone\b",
                           r"(?i)\bformer (commit|head)\b.{0,200}\bexit 1\b", r"`publish`",  # its own push, not read yet
                           r"`BLOCKED`[^.]*\bexit code\b|\bexit code\b[^.]*`BLOCKED`", job_ran),
-                "Refusal": (r"refused the token", r"stopped: branch", r"\bgit push\b", r"(?i)\bnever\b"),
+                "Refusal": (r"refused the token", r"stopped: branch", r"\bgit push\b", r"(?i)\bnever\b",
+                            r"(?i)\bthree refusals do not stop\b.*\*\*Duplicates\*\*"),
                 "No answer": (r"🐢", r"\bmerged\b", r"\bclosed\b"),
                 "End": (r"/skillead:milestone", r"\bclosed\b", r"\bnext\b", r"\blast message\b")}.items():
             for pattern in patterns:
                 with self.subTest("PLOMBIR.md keeps its rule", rule=name, pattern=pattern):
                     self.assertRegex(self.rule(name), pattern)
+
+        opening = re.search(r"(?ms)^7\. \*\*Merge\*\*(.*?)\n\n", milestone)[1]
+        with self.subTest("SKILL.md cancels the duplicates after each merge"):
+            self.assertRegex(" ".join(opening.split()), r"`PLOMBIR\.md`, \*\*Duplicates\*\*.{0,120}\bmerge\b.{0,60}"
+                                                        r"\bbefore \*\*Unchecked main PR\*\*.{0,80}\bpush")
+        closing = " ".join("\n".join(L.section(skill, "Closing")).split())
+        waits = re.search(r"[^.]*`skillead plombir passed\b.{0,400}", closing[closing.index("`BLOCKED: main PR"):])
+        for pattern in (r"\bexit 1\b", r"`close` or `publish`", r"\bno fix lot\b", r"\bnot stop\b", r"\bstep 7 alone\b",
+                        r"\bonce the pipeline has passed\b", r"`PLOMBIR\.md`, \*\*Pipelines\*\*"):
+            with self.subTest("SKILL.md waits for the kept pipeline", pattern=pattern):
+                self.assertRegex(waits[0] if waits else "", pattern)
 
         glossary = re.search(r"(?ms)^\*\*Main PR\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))[1]
         with self.subTest("CONTEXT.md says who closes the issues"):
@@ -868,6 +894,14 @@ class OnPlombir(unittest.TestCase):
         with self.subTest("plombir-git.md says a merge needs a job that ran"):
             bullet = re.search(r"(?ms)^- \*\*CI has to be on\.\*\*(.*?)(?=^- \*\*|\Z)", page)
             self.assertRegex(" ".join(bullet[1].split()) if bullet else "", job_ran)
+        bullets = [" ".join(found.split()) for found in re.findall(r"(?ms)^- \*\*.*?(?=^\S|\Z)", page)]
+        cancels = next((found for found in bullets if re.search(r"\bcancels\b.*\bpipeline", found)), "")
+        for pattern in (r"\b[Oo]ne\b[^.]*\balways\b", r"\bmain PR\b.*\bretry\b", r"\bnever cancels a retry\b"):
+            with self.subTest("plombir-git.md says which pipelines the loop cancels", pattern=pattern):
+                self.assertRegex(cancels, pattern)
+        with self.subTest("plombir-git.md says a refused cancellation does not stop the loop"):
+            token = next((found for found in bullets if "**What the token may not do" in found), "")
+            self.assertRegex(token, r"\b[Tt]wo exceptions\b.*\bcancel")
 
 
 class Readme(unittest.TestCase):

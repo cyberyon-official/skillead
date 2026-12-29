@@ -999,7 +999,9 @@ an ordinary run (§ Start) never reads them.
    4's `blocked by` line, the waiting lines of rule 5 and the refusals of
    `skillead branch` excepted). Step 5 runs `skillead branch delete
    <the lot's branch>` before it closes the PR: exit 0 → close it if it is
-   still open; exit 2 → the branch and its PR stay.
+   still open; exit 2 → the branch and its PR stay. On Plombir,
+   `PLOMBIR.md`, **Duplicates** runs after each merge, before **Unchecked
+   main PR**, and again after its push.
 
    **Milestone of the PRs** — on GitHub and GitLab only, you alone put each
    PR of the run in its milestone:
@@ -1173,7 +1175,11 @@ each `close` and `publish`, and after a `BLOCKED` of either.
    pass: one 🐢 line, then the branch stop (§ Branches), as `stopped: branch —
    main PR — <what>`. Its message names what failed, and the PR when it is
    known, in place of a name to free. The `slot 1:` line, `integrated:` and the branches stay: the
-   same command tries again.
+   same command tries again. On Plombir, a `BLOCKED` of `close` or `publish`
+   that quotes exit 1 of `skillead plombir passed` opens no fix lot, starts no
+   new pass and does not stop, unless **Refusal** of `PLOMBIR.md`
+   says so: the same phase, its step 7 alone, runs once the pipeline has passed (`PLOMBIR.md`,
+   **Pipelines**).
    A milestone run → nothing is merged or deleted; after the summary line
    below, the end of § Milestone, rule 8, then the stop.
    Autonomous → ONE `skillead:loop-mechanic`: `skillead merge_gate <closing
