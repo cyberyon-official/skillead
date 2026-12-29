@@ -16,14 +16,14 @@ under 15 lines, ask for it directly: it needs neither.
   blockers first, with or without `ready-for-agent`. It leaves out an issue
   with a label starting with `blocked` (but `blocked-waiting` once its
   question is answered), one blocked by an issue still open and not
-  merged into this milestone's branch, and one that already has an open PR: it names
+  merged into this milestone's integration branch, and one that already has an open PR: it names
   the PR and leaves it open. Merge it or close it, then start the milestone
   again. If the PR targets a `loop/<date>` branch, say "merge the drafts"
   instead of merging it yourself. If a PR from an `issues/<number>` or
   `agent/issue-<number>` branch targets the default branch, close it: merging it
   would skip the final gates and QA.
 - **What you get**: each issue has its own reviewed PR, which the loop
-  merges into the milestone's branch. One main PR to the default branch opens
+  merges into the integration branch. One main PR to the default branch opens
   as a draft at the first merged issue and follows each merge, with one or
   two more CI runs each time. Its text says that the code is not checked yet
   and lists the issues without closing them. Once the full gates and the QA
@@ -32,9 +32,9 @@ under 15 lines, ask for it directly: it needs neither.
   `automerge` project, it also becomes ready. You merge it: the loop never
   does, in an `automerge` project too. If the draft cannot be opened or
   updated, the loop goes on, tells you, and tries again at the next merge or
-  start. At the end of the run, it stops instead if it cannot make the PR an
-  unchecked draft again, or write its final text or mark it ready. The work is
-  kept, and the same command tries again.
+  start. At the end of the run, it stops instead if it cannot read the PR, make
+  it an unchecked draft again, write its final text or mark it ready. The work
+  is kept, and the same command tries again.
 - **The milestone shows the PRs**: on GitHub and GitLab, every PR the loop
   opens joins the milestone, and one that already has a milestone keeps it.
   GitHub counts PRs in the milestone's progress, so each issue counts about
@@ -43,9 +43,12 @@ under 15 lines, ask for it directly: it needs neither.
 - **The default branch is red**: the loop tells you and goes on with its own
   issues. It does not repair the branch: put an issue for the fix in a patch
   milestone and run that one.
-- **Branches**: milestone `1.0.0` runs on `milestones/1.0.0`, and its main
-  PR comes from `milestones/1.0.0-checked`. Despite its name, that branch
-  holds unchecked code until the PR's text says "checked". Each issue is built on
+- **Branches**: milestone `1.0.0` has two branches. The integration branch,
+  `milestones/1.0.0`, receives each issue's PR. The delivery branch,
+  `milestones/1.0.0-delivery`, follows it, and the main PR comes from there to
+  deliver the work to the default branch. A main PR that comes from
+  `milestones/1.0.0-checked` finishes under that name: you have nothing to
+  rename. Each issue is built on
   `issues/<number>` (`issues/<number>-t<k>` for a task of a split issue), and
   the fixes of the closing on `issues/closing` and `issues/closing-fix-<k>`.
   Accents and special characters of the title are replaced: `R&D: v1.1` runs
@@ -64,7 +67,7 @@ under 15 lines, ask for it directly: it needs neither.
   `milestones` or `issues` also stops the run. If the name taken is one the
   closing needs, the loop stops there, keeps the finished issues, and the
   same command resumes it once the name is free.
-- **Draft mode**: the loop merges each finished issue into the milestone's
+- **Draft mode**: the loop merges each finished issue into the integration
   branch, and the main PR stays a draft: its text alone tells you when it is
   checked.
 - **An issue is left out**: only it and those that depend on it stop. The

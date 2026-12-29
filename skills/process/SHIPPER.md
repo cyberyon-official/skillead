@@ -158,8 +158,8 @@ and the `integrated:` lines (issue, MR, report dir of each lot).
    origin/<default>`; a new commit → `git push origin
    HEAD:refs/heads/<integration>`; a conflict → `git merge --abort`,
    `BLOCKED <close.md>` naming the branch and the files. In a milestone
-   run whose main PR your prompt names, an existing
-   `origin/<integration>-checked` is merged the same way, before the gates;
+   run whose main PR your prompt names, an existing `origin/<delivery>`, the
+   delivery branch your prompt names, is merged the same way, before the gates;
    "none" → never merge it: a branch of that name is not the run's.
 2. Gates: Step 0 names a certifying gate script → run THAT script on
    this sha (it posts the status the closing merge needs); none → the
@@ -180,7 +180,7 @@ and the `integrated:` lines (issue, MR, report dir of each lot).
    lists each failure with the lot whose merge first reddens it
    (the failing test alone, bisected over `git rev-list
    --first-parent --reverse origin/<default>..HEAD`; the
-   `origin/<default>` or `origin/<integration>-checked` merge →
+   `origin/<default>` or `origin/<delivery>` merge →
    `#closing`).
    Then, whatever the gates' verdict, the e2e specs the loop touched
    (`git diff --name-only origin/<default>...origin/<integration> --
@@ -264,8 +264,9 @@ verdict included.
    title above, and completes the text. Read afresh the main PRs your prompt
    names: none is open, one is merged and no lot remains (SKILL.md § Milestone,
    rule 2) → open none, say so in `deliver.md`. Else, in this order:
-   - `skillead branch push <integration>-checked <certified sha>`, a failure
-     handled as at `deliver` step 3, with `BLOCKED <deliver.md>`.
+   - `skillead branch push <delivery> <certified sha>`, `<delivery>` being the
+     delivery branch your prompt names, a failure handled as at `deliver`
+     step 3, with `BLOCKED <deliver.md>`.
    - One of these PRs is still open → rewrite its title and text; else open
      one from that head to `<default>`, DRAFT in draft mode, ready in
      autonomous mode. The text, below, holds the mark

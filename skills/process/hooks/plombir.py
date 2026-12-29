@@ -246,7 +246,7 @@ def start(project, default_branch):
     for pull in get(f"{repository(project)}/pulls?state=merged&per_page=100"):
         text = pull["body"] or ""
         if (pull["head_repo_id"] is not None or pull["base_branch"] != default_branch
-                or not pull["head_branch"].endswith("-checked") or CLOSED_MARK in text
+                or not pull["head_branch"].endswith(L.DELIVERY_SUFFIXES) or CLOSED_MARK in text
                 or f"<!-- skillead:checked {pull['head_sha']} -->" not in text):
             continue
         numbers = dict.fromkeys(re.findall(r"(?i)\bcloses #([0-9]+)", text))
