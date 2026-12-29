@@ -291,6 +291,63 @@ class MainPr(unittest.TestCase):
             self.assertRegex(rules[3], r"\bmerged unchecked\b.{0,200}\b(out of|not in) `queue:`|"
                                        r"`queue:`.{0,100}\b(minus|without)\b.{0,100}\bmerged unchecked\b")
 
+    def test_every_pr_of_a_milestone_run_joins_its_milestone(self):
+        rules = self.rules()
+        found = re.search(r"(?ms)^ *\*\*Milestone of the PRs\*\*.*?(?=^ *\*\*Unchecked main PR\*\* —)", rules[7])
+        text = self.flat(found[0]) if found else ""
+        github = "-X PATCH repos/<project>/issues/<pr>"
+        gitlab = "-X PUT projects/<project>/merge_requests/<mr>"
+
+        with self.subTest("GitHub: the PR's own route is read before the write"):
+            self.assert_in_order(text, r"gh api repos/<project>/pulls/<pr>",
+                                 rf"gh api {github} -F milestone=<key>")
+        with self.subTest("GitLab: the PR's own route is read before the write"):
+            self.assert_in_order(text, r"glab api projects/<project>/merge_requests/<mr>",
+                                 rf"glab api {gitlab} -F milestone_id=<key>")
+        with self.subTest("nothing else is written"):
+            self.assertEqual({github, gitlab}, set(re.findall(r"-X \w+ [^\s`]+", text)))
+        with self.subTest("a milestone that a person chose stays"):
+            self.assertRegex(text, r"`milestone` is null → set it\b")
+            self.assertRegex(text, r"\bNot null → write nothing\b")
+        with self.subTest("the key outlives a closed milestone"):
+            self.assertRegex(text, r"`<key>`[^.]*<report-root>.{0,200}\bclosed\b")
+        for moment, pattern in {
+                "a lot's PR, once delivered": r"`deliver`[^.]*`DELIVERED`[^.]*\bmerge queue\b",
+                "the main PR, at each of its moments": r"\beach time \*\*Unchecked main PR\*\* is due\b",
+                "even when no lot remains": r"(?i)\bno lot remains\b",
+                "the main PR, after the final checks": r"(?i)\b(once|after|when)\b[^.]*`close`[^.]*`publish`"}.items():
+            with self.subTest("each opened PR has its moment", moment=moment):
+                self.assertRegex(text, pattern)
+        with self.subTest("a failure is told and does not stop the run"):
+            self.assertRegex(text, r"\bA request fails, or the answer's `milestone` is still null → [^.]*"
+                                   r"🐢 main PR — <what failed>[^.]*🐢 <the PR> — <what failed>")
+            self.assertRegex(text, r"\bby hand\b")
+            self.assertRegex(text, r"(?i)\brun (goes on|continues)\b")
+        with self.subTest("Plombir is left out"):
+            self.assertRegex(text, r"(?i)\bGitHub (and|or) GitLab only\b|\bonly on GitHub (and|or) GitLab\b|"
+                                   r"\b(never|not|nothing) on Plombir\b|\bon Plombir, (nothing|never|no)\b")
+        with self.subTest("an issue keeps its milestone"):
+            self.assertIn("never changes an issue's milestone", self.flat(rules[8]))
+
+    def test_the_docs_say_which_prs_join_the_milestone(self):
+        readme = L.read_text(PLUGIN / "README.md")
+        run = self.flat("\n".join(L.section(readme, "Run a milestone")))
+        with self.subTest("README.md: the PRs join the milestone"):
+            self.assertRegex(run, r"(?i)\bPRs?\b[^.]*\b(joins?|(is|are) (added|attached) to)\b[^.]*\bmilestone\b")
+        with self.subTest("README.md: GitHub counts them in its progress"):
+            self.assertRegex(run, r"\bGitHub\b[^.]*\bcount(s|ed)?\b[^.]*\bprogress\b|"
+                                  r"\bprogress\b[^.]*\bGitHub\b[^.]*\bcount(s|ed)?\b")
+        with self.subTest("README.md: Plombir does not allow it yet"):
+            plombir = readme.partition("\n### Plombir Git\n")[2].partition("\n##")[0]
+            bullets = [self.flat(bullet) for bullet in re.split(r"(?m)^- ", plombir)]
+            self.assertTrue(any(re.search(r"\bPRs?\b", bullet) and re.search(r"\bmilestone\b", bullet) and
+                                re.search(r"\byet\b", bullet) for bullet in bullets),
+                            "no bullet says that a PR cannot join the milestone yet")
+        with self.subTest("CONTEXT.md: the main PR joins it, except on Plombir"):
+            entry = self.flat(L.read_text(PLUGIN / "CONTEXT.md").partition("\n**Main PR**:\n")[2].partition("\n**")[0])
+            self.assertRegex(entry, r"\bjoins?\b[^.]*\bmilestone\b")
+            self.assertRegex(entry, r"\bmilestone\b[^.]*\bPlombir\b|\bPlombir\b[^.]*\bmilestone\b")
+
 
 class OnPlombir(unittest.TestCase):
     def rule(self, name):
