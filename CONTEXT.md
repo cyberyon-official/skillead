@@ -63,6 +63,10 @@ _Avoid_: paused issue, pending issue
 The issue `/skillead:issue --request` starts from. Its title and text are the description; its comments carry the drafts, the questions and the answers. Only a person who can write to the project answers, never the agent.
 _Avoid_: source issue, parent issue
 
+**Jira ticket**:
+A client's need written in Jira. `/skillead:issue` can take its title and description as the description of an issue, and only reads it. It is never an issue, and Jira is not a **Forge**.
+_Avoid_: Jira issue
+
 **Slot**:
 A numbered lane of the loop with its own worktree, database and QA ports; slot 1 by default, more only when the user asks for parallel loops.
 

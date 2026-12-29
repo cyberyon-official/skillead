@@ -16,3 +16,33 @@ asks for what is missing. Start the runs on an issue one at a time: two at once
 can post or create twice. Signed in to the forge as a bot, an app or an account
 that cannot write, the command posts nothing and says why. On Plombir it does
 not check the account: declare one that can write.
+
+## Create an issue from a Jira ticket
+
+Connect the Atlassian server once, then sign in with an account that can see
+the ticket. Only Jira Cloud works, not Jira Data Center.
+
+- **Claude Code** — in the project's folder, run
+  `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`.
+  This adds the server for the current project; add `--scope user` for all your
+  projects. To sign in, type `/mcp` in a new session, or run
+  `claude mcp login atlassian`.
+- **GitHub Copilot CLI** — run
+  `copilot mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`.
+  To sign in, type `/mcp auth atlassian` in a new session.
+
+Then give the command the link of one ticket, alone or with a few words of
+your own, which win where the two disagree:
+
+```
+/skillead:issue https://your-site.atlassian.net/browse/PROJ-12 only for admins
+```
+
+The command reads the ticket's title and description, and changes nothing in
+Jira. Add in your own words what matters in its comments, attachments or linked
+tickets. You validate the draft as usual: the issue shows the ticket's key and
+link, and everyone who can see the project can read it. When the ticket cannot
+be read, the command says why and what to do, and creates nothing.
+
+With `--request <issue number>`, no ticket is read: a Jira link in that issue
+stays plain text.
