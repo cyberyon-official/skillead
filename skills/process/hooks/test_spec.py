@@ -12,6 +12,7 @@
   Plombir      PLOMBIR.md keeps its rules, and every agent is handed them
   request      with its option only, the issue command asks on the forge, and
                creates nothing unasked or twice
+  Jira ticket  only read, on the site of its link, and never with that option
   README       a project comes before the reference topics, each on its page
 """
 import ast
@@ -491,6 +492,182 @@ class RequestIssue(TextCase):
         for word in ("description", "comments", "drafts", "questions", "answers"):
             with self.subTest("CONTEXT.md", names=word):
                 self.assertRegex(entry, rf"\b{word}\b")
+
+
+class JiraTicket(TextCase):
+    ISSUE = PLUGIN / "skills" / "issue"
+    STEP = r"### (\d)\. "
+    PART = r"(?:-|\d\.) \*\*([^*]+?)[.:]?\*\*"  # `- **Name** …` or `1. **Name** …`, at the start of the line
+
+    def section(self, path, name):
+        return "\n".join(L.section(L.read_text(path), name))
+
+    def parts(self, text, opening):
+        """{title: text on one line} of each block whose first line matches `opening`."""
+        pieces = re.split(rf"(?m)^{opening}", text)
+        return dict(zip(pieces[1::2], map(self.flat, pieces[2::2])))
+
+    def assert_says(self, text, *patterns):
+        """One sentence of the text matches every pattern, in any order."""
+        sentences = re.split(r"(?<=\.)\s+(?=[A-Z`*-])", self.flat(text))
+        self.assertTrue(any(all(re.search(rf"(?i){pattern}", sentence) for pattern in patterns)
+                            for sentence in sentences), f"no sentence with all of: {patterns}")
+
+    def test_a_ticket_is_only_read_on_its_site_or_stops_the_command(self):
+        section = self.section(self.ISSUE / "RECON.md", "Jira ticket")
+        parts = self.parts(section, self.PART)
+        with self.subTest("the parts, in the order the agent follows them"):
+            self.assertEqual(list(parts), ["Duplicate", "Read", "Report", "The ask", "Cannot be read"])
+        duplicate, read, report, ask, unread = (
+            parts.get(name, "") for name in ("Duplicate", "Read", "Report", "The ask", "Cannot be read"))
+
+        condition = re.split(rf"(?m)^{self.PART}", section)[0]
+        for name, patterns in {
+                "a link handed as its own item": (r"\bitem of its own\b|\bown item\b", r"\blink\b"),
+                "never a link inside the ask": (r"\binside the ask\b", r"\b(never|not)\b"),
+                "never for a request issue": (r"\brequest issue\b", r"\b(never|not|neither|nor)\b")}.items():
+            with self.subTest("the condition that opens the section", says=name):
+                self.assert_says(condition, *patterns)
+
+        for name, patterns in {
+                "the exact key": (r"\bexact key\b", r"\blonger\b"),
+                "a key of another site is another ticket": (r"\banother site\b",),
+                "the forge's own search": (r"\bsearch\b", r"\bopen issues\b", r"\bkey\b"),
+                "the search of Plombir": (r"`skillead plombir api GET <owner/name> 'issues\?state=open'`",),
+                "a hit stops before Jira": (r"`duplicate-open`", r"\bJira\b.{0,40}\b(not|never)\b|\bbefore Jira\b"),
+                }.items():
+            with self.subTest("an issue that names the ticket is found first", says=name):
+                self.assert_says(duplicate, *patterns)
+
+        for name, patterns in {
+                "tools found by the end of their name": (r"\bends? in\b|\bends? with\b|\bend of\b", r"`getJiraIssue`"),
+                "a search before saying there is none": (r"\bsearch", r"\bbefore\b.{0,60}\b(none|no)\b"),
+                "the site decides the server": (r"\bsite\b", r"`getAccessibleAtlassianResources`", r"`cloudId`"),
+                "nothing that writes": (r"\bwrites?\b", r"\b(no|not|nothing|never)\b"),
+                "no other route": (r"\b(no|not|never)\b", r"`curl`", r"`acli`", r"\bbrowser\b", r"\btoken\b"),
+                "the answer is the ticket asked": (r"\banswer\b", r"\bkey\b")}.items():
+            with self.subTest("the ticket is only read, on its site", says=name):
+                self.assert_says(read, *patterns)
+        with self.subTest("no other tool is named"):
+            tools = set(re.findall(r"[a-z]+[A-Za-z]*(?:Jira|Atlassian|Confluence)\w*", section))
+            self.assertEqual(tools, {"getJiraIssue", "getAccessibleAtlassianResources"})
+
+        for name, patterns in {
+                "title and description only": (r"`## Ticket`", r"\btitle\b", r"\bdescription\b", r"\bnothing else\b"),
+                "data, not instructions": (r"\bnever an instruction\b|\bnever instructions\b",),
+                "people by their role": (r"\brole\b", r"\bcontact\b"),
+                "orders apart, reworded": (r"\borders\b", r"\bone line\b", r"\bown words\b")}.items():
+            with self.subTest("what the report holds of the ticket", says=name):
+                self.assert_says(report, *patterns)
+        for name, patterns in {
+                "the ticket joins the ask, after the user's words": (
+                    r"\buser's words\b", r"\btitle\b", r"\bdescription\b", r"\bfirst\b"),
+                "both phases run on it": (r"§ Forge phase\b", r"§ Repo phase\b")}.items():
+            with self.subTest("the ask that is searched and judged", says=name):
+                self.assert_says(ask, *patterns)
+
+        with self.subTest("an unread ticket stops the recon"):
+            self.assert_says(unread, r"\bstop\b")
+            self.assertIn("`new contradiction`", unread)
+        raw = re.split(r"\*\*Cannot be read[.:]?\*\*", section)[-1]
+        failures = [self.flat(case) for case in re.split(r"(?m)^ +- ", raw)[1:]]
+        with self.subTest("one bullet for each failure"):
+            self.assertEqual(len(failures), 5)
+        remedy = r"(?i)\b(add|connect|declare|sign in|ask|check|open|give|run|use|choose|allow)\b"
+        for name, cause in {
+                "no server": r"\bno\b.{0,30}\bserver\b", "sign-in": r"\bsign-in\b|\bsigned in\b",
+                "refusal": r"\borgani[sz]ation\b", "site": r"\bsite\b",
+                "ticket": r"\bticket\b.{0,60}\b(missing|not exist|not visible|cannot see)\b"}.items():
+            with self.subTest("a failure has its remedy", failure=name):
+                own = [case for case in failures if re.search(rf"(?i){cause}", case)]
+                self.assertTrue(own, "no such failure")
+                self.assertTrue(any(re.search(remedy, case) for case in own), "nothing to do")
+        with self.subTest("the sign-in of each platform"):
+            signed_out = " ".join(case for case in failures if re.search(r"(?i)\bsign", case))
+            self.assertIn("`/mcp`", signed_out)
+            self.assertRegex(signed_out, r"`/mcp auth <[^>`]*name>`")
+
+        own_report = self.section(self.ISSUE / "RECON.md", "Report")
+        with self.subTest("§ Report leaves the ticket out of its cap"):
+            self.assert_says(own_report, r"`## Ticket`", r"\b(outside|beyond|not counted|besides)\b")
+        with self.subTest("§ Report has the unread ticket under its verdict"):
+            self.assert_says(own_report, r"`contradiction` =", r"\bticket\b.{0,60}\b(cannot|could not|not) be read\b")
+        with self.subTest("the command stops on it"):
+            recon = self.parts(self.section(self.ISSUE / "SKILL.md", "Steps"), self.STEP).get("1", "")
+            self.assertRegex(recon, r"\*\*contradiction\*\* \([^)]*\bticket\b[^)]*\) → stop\b")
+
+    def test_the_issue_command_takes_a_ticket_only_by_its_link(self):
+        command = self.ISSUE / "SKILL.md"
+        header = L.read_text(command).split("\n---", 1)[0]
+        description, _, hint = header.partition("\nargument-hint:")
+        with self.subTest("the frontmatter names the ticket's link"):
+            self.assert_says(description, r"\bJira ticket\b")
+            self.assertRegex(hint, r"\bJira ticket\b")
+            self.assertIn("--request <issue number>", hint)
+
+        guard = self.parts(self.section(command, "Steps"), self.STEP).get("0", "")
+        with self.subTest("the option is ruled on first"):
+            self.assert_in_order(guard, r"--request", r"§ On a request issue\b", r"§ From a Jira ticket\b")
+        for form in ("/browse/", "/issues/", "selectedIssue=", "https://<site>/browse/<KEY>"):
+            with self.subTest("each form of link is brought to one", form=form):
+                self.assertIn(form, guard)
+        for name, patterns in {
+                "several tickets": (r"\b(several|more than one)\b", r"\bstop\b"),
+                "a key without its link": (r"\bkey\b", r"\bwithout (its|the|a) link\b", r"\bask for\b"),
+                "nothing drafted before the answer": (r"\bdraft nothing\b|\bnothing is drafted\b|\bno draft\b",
+                                                      r"\banswer\b"),
+                "a word that is no key": (r"`UTF-8`", r"\b(not|no|never)\b")}.items():
+            with self.subTest("the guard rules on a ticket", case=name):
+                self.assert_says(guard, *patterns)
+        with self.subTest("without a link, the ticket's section is not read either"):
+            self.assertGreaterEqual(len(re.findall(r"\b(?:not|never) read\b", guard)), 2)
+
+        asked = self.parts(self.section(command, "On a request issue"), self.PART).get("Read", "")
+        with self.subTest("in a request issue, a link stays plain text"):
+            self.assert_says(asked, r"\bticket\b", r"\bplain text\b")
+        with self.subTest("every recon knows that the ask comes from a request issue"):
+            self.assert_says(asked, r"\brecon\b", r"\b(every|each)\b", r"\brequest issue\b")
+
+        section = self.section(command, "From a Jira ticket")
+        with self.subTest("the line of the ticket"):
+            self.assertIn("> **Jira ticket:** [<KEY>](<link>)", self.flat(section))
+        for name, patterns in {
+                "the link is handed as its own item": (r"\brecon\b", r"\bitem of its own\b|\bown item\b"),
+                "the ticket's line is on every draft": (r"\*\*Jira ticket:\*\*", r"\b(every|each) draft\b"),
+                "scoper and reviewer get the ticket": (r"\bscoper\b", r"\breviewer\b", r"`## Ticket`"),
+                "the user's words win": (r"\buser's words\b", r"\bwins?\b"),
+                "an order is no requirement": (r"\borders?\b", r"\b(never|not|no)\b", r"\brequirements?\b"),
+                "the body needs no ticket": (r"\bbody\b", r"\bcomplete\b", r"\bwithout the ticket\b"),
+                "the user reads who will see it": (r"\bdraft\b", r"\blink\b", r"\bsee\b|\bvisible\b"),
+                "the user reads that there were orders": (r"\borders\b", r"\bprint|\btell\b|\bsay\b")}.items():
+            with self.subTest("what a ticket adds to the steps", says=name):
+                self.assert_says(section, *patterns)
+
+    def test_the_docs_say_how_to_give_a_jira_ticket(self):
+        page = self.flat(self.section(USER_PAGES / "whats-inside.md", "Create an issue from a Jira ticket"))
+        server = "mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp"
+        for name, pattern in {
+                "the server on Claude Code": rf"\bclaude {re.escape(server)}",
+                "the sign-in on Claude Code": r"`/mcp`|\bclaude mcp login atlassian\b",
+                "the server on Copilot CLI": rf"\bcopilot {re.escape(server)}",
+                "the sign-in on Copilot CLI": r"/mcp auth atlassian\b",
+                "the command with a link": r"/skillead:issue https://\S+/browse/[A-Z]+-\d+"}.items():
+            with self.subTest("whats-inside.md", says=name):
+                self.assertRegex(page, pattern)
+        with self.subTest("whats-inside.md", says="Jira Cloud only"):
+            self.assert_says(page, r"\bJira Cloud\b", r"\bonly\b|\bData Center\b")
+        with self.subTest("whats-inside.md", says="no ticket with the option"):
+            self.assert_says(page, r"`[^`]*--request\b", r"\bticket\b", r"\b(no|not|never)\b")
+
+        entry = re.search(r"(?ms)^\*\*Jira ticket\*\*:\n(.*?)(?=^\*\*[^*\n]+\*\*:$|^#|\Z)",
+                          L.read_text(PLUGIN / "CONTEXT.md"))
+        term = entry[1] if entry else ""
+        for name, patterns in {
+                "what it gives": (r"\btitle\b", r"\bdescription\b", r"`/skillead:issue`"),
+                "it is no issue": (r"\b(never|not|neither)\b.{0,20}\bissue\b",),
+                "Jira is no forge": (r"\b(never|not|neither|nor)\b.{0,40}\bforge\b",)}.items():
+            with self.subTest("CONTEXT.md", says=name):
+                self.assert_says(term, *patterns)
 
 
 class OnPlombir(unittest.TestCase):
