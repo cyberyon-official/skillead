@@ -91,13 +91,28 @@ under 15 lines, ask for it directly: it needs neither.
 - **The loop was interrupted**: the same command resumes it. It does not
   start while another run has an issue in progress: it names that run and
   the command that finishes it.
-- **After the merge**: the milestone's branches and its worktree stay. The
-  loop deletes them when you name the milestone again with open issues left
-  in it; otherwise, delete them yourself. If it finished an issue that the
-  main PR does not hold, it keeps them and goes on, up to a new main PR: do
-  not delete them before you merge that one, or that issue's work is lost.
-  It also keeps a branch that holds any other commit missing from the main
-  PR and the default branch, and stops if the new run needs that name.
+- **After the merge**: the next time you start any milestone on the same
+  machine, the loop deletes both branches of the merged one and names them,
+  even if the milestone you start is closed or has no open issue. It keeps a
+  branch that may still be needed, and tells you why:
+  - The milestone's run is unfinished, for example with a finished issue that
+    the main PR does not hold: both stay. Type the command the loop gives to
+    resume it. Do not delete them yourself, or that work is lost.
+  - Another open PR uses one of them: both stay. If the PR targets the branch,
+    close it or point it at the default branch: merged there, its work would
+    not reach the default branch. If it comes from the branch, merge it or
+    close it.
+  - A branch holds a commit missing from the main PR and the default branch:
+    it stays. Merge that commit or move it, or delete the branch if you do not
+    need it. A new run of that milestone stops if it needs the name.
+  - A branch goes beyond the main PR, but the default branch already contains
+    all of it: it stays. Delete it yourself.
+  - The forge refuses the deletion or does not answer: the branch stays, the
+    loop says what to do and goes on, and the next start tries again.
+
+  The milestone's worktree stays on your machine. The loop deletes it when you
+  start that milestone again with open issues left in it, once nothing of it is
+  still needed; otherwise, delete it yourself.
 - **Your own permission rules**: for an unattended run, allow
   `Skill(skillead:milestone)` and `Skill(skillead:process)`, which it loads,
   and the commands your project needs (its gates, `git`, `skillead`, and `gh` or

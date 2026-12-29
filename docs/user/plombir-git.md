@@ -39,7 +39,8 @@ older instance. What differs from GitHub and GitLab:
 - **The PRs stay out of the milestone.** Plombir does not let the loop put a PR
   in a milestone yet: only the issues are in it.
 - **What the token may not do stops the loop.** It tells you what the instance
-  refused and what to do, and never tries another way.
+  refused and what to do, and never tries another way. One exception: if it
+  may not delete the branches of a finished milestone, the run goes on.
 
 `setup` adds a pipeline, `.plombir-git-ci.yml`, that runs the merge gate on
 every push:
