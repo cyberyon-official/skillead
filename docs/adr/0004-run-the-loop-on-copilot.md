@@ -45,5 +45,5 @@ Rejected:
   `copilot_roles_load_with_the_tools_they_grant` red.
 - Copilot's adapter depends on the shape of Claude Code's hooks file.
 - The Git Bash form depends on the model using it. A plain PowerShell
-  command is still guarded, but gets no slot environment: the README says
-  what that risks.
+  command is still guarded, but gets no slot environment:
+  [What differs on Copilot](../user/copilot.md) says what that risks.

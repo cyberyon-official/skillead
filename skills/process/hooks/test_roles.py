@@ -101,8 +101,9 @@ class Roles(HookCase):
             self.assertEqual(self.reason, "")
 
     def test_the_readme_lists_the_accepted_models(self):
-        row = next(row for row in L.lines(L.PLUGIN_ROOT / "README.md") if row.startswith("| `models` |"))
-        aliases = L.backticked(row.split("Models:")[1].split(".")[0])
+        page = L.lines(L.PLUGIN_ROOT / "docs" / "user" / "adapt-the-hooks.md")
+        row = next((row for row in page if row.startswith("| `models` |")), "")
+        aliases = L.backticked(row.partition("Models:")[2].partition(".")[0])
         self.assertEqual(set(aliases), set(state.MODELS))
 
 
