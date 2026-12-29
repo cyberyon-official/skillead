@@ -12,7 +12,8 @@ ALLOWED = ["skills/process/SHIPPER.md × 1"]
 
 class Models(unittest.TestCase):
     def test_no_model_version_in_pins_or_docs(self):
-        found = counted_sites(lambda text: len(VERSION.findall(text)), ["agents/*.md", "skills/**/*.md", "README.md"])
+        found = counted_sites(lambda text: len(VERSION.findall(text)),
+                              ["agents/*.md", "skills/**/*.md", "README.md", "docs/user/*.md"])
         assert_listed_exactly(self, found, ALLOWED)
 
     def test_each_agent_pins_one_tier(self):

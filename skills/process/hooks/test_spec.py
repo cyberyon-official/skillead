@@ -12,6 +12,7 @@
   Plombir      PLOMBIR.md keeps its rules, and every agent is handed them
   request      with its option only, the issue command asks on the forge, and
                creates nothing unasked or twice
+  README       a project comes before the reference topics, each on its page
 """
 import ast
 import re
@@ -26,6 +27,7 @@ sys.dont_write_bytecode = True
 HOOKS = Path(__file__).resolve().parent
 SKILL = HOOKS.parent
 PLUGIN = SKILL.parents[1]
+USER_PAGES = PLUGIN / "docs" / "user"
 sys.path.insert(0, str(HOOKS))
 import _lib as L  # noqa: E402
 import state  # noqa: E402
@@ -266,12 +268,12 @@ class MainPr(TextCase):
             self.assertRegex(stop, r"\b(no|never a|without a) fix lot\b")
             self.assertIn("stopped: branch — main PR —", stop)
 
-        readme = "\n".join(L.section(L.read_text(PLUGIN / "README.md"), "Run a milestone"))
+        page = L.read_text(USER_PAGES / "run-a-milestone.md")
         entry = re.search(r"(?ms)^\*\*Main PR\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))
         first = r"first (merged issue|merge\b|issue (is )?merged)"
         final = r"(final checks|full gates)"
         checked = r"(?<![\w-])checked\b"
-        for name, text in (("README.md", readme), ("CONTEXT.md", entry[1] if entry else "")):
+        for name, text in (("run-a-milestone.md", page), ("CONTEXT.md", entry[1] if entry else "")):
             with self.subTest(name):
                 self.assertRegex(self.flat(text), rf"(?i)\bdraft\b[^.]*{first}|{first}[^.]*\bdraft\b")
                 self.assertRegex(self.flat(text), rf"(?i){checked}[^.]*{final}|{final}[^.]*{checked}")
@@ -334,15 +336,14 @@ class MainPr(TextCase):
             self.assertIn("never changes an issue's milestone", self.flat(rules[8]))
 
     def test_the_docs_say_which_prs_join_the_milestone(self):
-        readme = L.read_text(PLUGIN / "README.md")
-        run = self.flat("\n".join(L.section(readme, "Run a milestone")))
-        with self.subTest("README.md: the PRs join the milestone"):
+        run = self.flat(L.read_text(USER_PAGES / "run-a-milestone.md"))
+        with self.subTest("run-a-milestone.md: the PRs join the milestone"):
             self.assertRegex(run, r"(?i)\bPRs?\b[^.]*\b(joins?|(is|are) (added|attached) to)\b[^.]*\bmilestone\b")
-        with self.subTest("README.md: GitHub counts them in its progress"):
+        with self.subTest("run-a-milestone.md: GitHub counts them in its progress"):
             self.assertRegex(run, r"\bGitHub\b[^.]*\bcount(s|ed)?\b[^.]*\bprogress\b|"
                                   r"\bprogress\b[^.]*\bGitHub\b[^.]*\bcount(s|ed)?\b")
-        with self.subTest("README.md: Plombir does not allow it yet"):
-            plombir = readme.partition("\n### Plombir Git\n")[2].partition("\n##")[0]
+        with self.subTest("plombir-git.md: Plombir does not allow it yet"):
+            plombir = L.read_text(USER_PAGES / "plombir-git.md")
             bullets = [self.flat(bullet) for bullet in re.split(r"(?m)^- ", plombir)]
             self.assertTrue(any(re.search(r"\bPRs?\b", bullet) and re.search(r"\bmilestone\b", bullet) and
                                 re.search(r"\byet\b", bullet) for bullet in bullets),
@@ -475,17 +476,17 @@ class RequestIssue(TextCase):
             self.assertNotIn("check created", ordinary)
 
     def test_the_docs_say_how_a_request_issue_is_answered(self):
-        inside = L.section(L.read_text(PLUGIN / "README.md"), "What's inside")
+        inside = L.lines(USER_PAGES / "whats-inside.md")
         own = [line for line in inside if line.startswith("| `/skillead:issue` |") or not line.startswith("|")]
-        readme = self.flat("\n".join(own))
+        page = self.flat("\n".join(own))
         for name, pattern in {
                 "the option": r"`/skillead:issue --request <[^>]+>`",
                 "who can answer": r"\bcan write\b",
                 "a new run after an answer": r"(?i)\b(start|run)\b[^.]*\bagain\b|\bnew run\b",
                 "one run at a time": r"\bone at a time\b",
                 "the bot limit": r"\bbot\b"}.items():
-            with self.subTest("README.md", says=name):
-                self.assertRegex(readme, pattern)
+            with self.subTest("whats-inside.md", says=name):
+                self.assertRegex(page, pattern)
         entry = self.flat(L.read_text(PLUGIN / "CONTEXT.md").partition("\n**Request issue**:\n")[2].partition("\n**")[0])
         for word in ("description", "comments", "drafts", "questions", "answers"):
             with self.subTest("CONTEXT.md", names=word):
@@ -552,14 +553,35 @@ class OnPlombir(unittest.TestCase):
         glossary = re.search(r"(?ms)^\*\*Main PR\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))[1]
         with self.subTest("CONTEXT.md says who closes the issues"):
             self.assertRegex(glossary, r"\bPlombir\b[^.]*\bnext start\b|\bnext start\b[^.]*\bPlombir\b")
+        page = L.read_text(USER_PAGES / "plombir-git.md")
+        with self.subTest("plombir-git.md says the loop runs on Plombir"):
+            self.assertIn("v0.5.1", page)
+            self.assertNotRegex(" ".join(page.split()), r"does not support Plombir")
+        with self.subTest("plombir-git.md says a merge needs a job that ran"):
+            bullet = re.search(r"(?ms)^- \*\*CI has to be on\.\*\*(.*?)(?=^- \*\*|\Z)", page)
+            self.assertRegex(" ".join(bullet[1].split()) if bullet else "", job_ran)
+
+
+class Readme(unittest.TestCase):
+    REFERENCE = {"Plombir Git": "plombir-git.md", "What differs on Copilot": "copilot.md",
+                 "Run a milestone": "run-a-milestone.md", "Adapt the hooks to a project": "adapt-the-hooks.md"}
+
+    def test_the_readme_leads_to_a_project_then_to_each_page(self):
         readme = L.read_text(PLUGIN / "README.md")
-        section = re.search(r"(?ms)^### Plombir Git\n(.*?)(?=^##)", readme)[1]
-        with self.subTest("README.md says the loop runs on Plombir"):
-            self.assertIn("v0.5.1", section)
-            self.assertNotRegex(" ".join(section.split()), r"does not support Plombir")
-        with self.subTest("README.md says a merge needs a job that ran"):
-            bullet = re.search(r"(?ms)^- \*\*CI has to be on\.\*\*(.*?)(?=^- \*\*|\Z)", section)[1]
-            self.assertRegex(" ".join(bullet.split()), job_ran)
+        headings = re.findall(r"(?m)^###? .+$", readme)
+        with self.subTest("a project starts right after the updates, before the reference topics"):
+            start = headings.index("## Start a project")
+            self.assertEqual(headings[start - 1], "### Updates")
+            before = [heading.lstrip("# ") for heading in headings[:start]]
+            self.assertFalse([topic for topic in self.REFERENCE if topic in before])
+        for heading, name in {"What's inside": "whats-inside.md", **self.REFERENCE}.items():
+            with self.subTest("one heading, so the same anchor, and its link", topic=heading):
+                self.assertEqual(headings.count(f"## {heading}"), 1)
+                self.assertIn(f"](docs/user/{name})", "\n".join(L.section(readme, heading)))
+            with self.subTest("no text is held twice", page=name):
+                long_lines = [{line.strip() for line in text.splitlines() if len(line.strip()) >= 60}
+                              for text in (readme, L.read_text(USER_PAGES / name))]
+                self.assertFalse(set.intersection(*long_lines))
 
 
 class SectionReferences(unittest.TestCase):
