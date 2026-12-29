@@ -18,6 +18,13 @@
   plombir.py merge <owner/name> <pull request> <full sha>
     Merges that head once its pipelines have passed and at least one job ran.
     Exit 2: this head cannot be merged. Exit 1: not now, or no answer.
+  plombir.py passed <owner/name> <full sha>
+    Prints `passed <sha>` when `merge` would accept the pipelines of that
+    commit; else the exit codes of `merge`.
+  plombir.py cancel <owner/name> <pipeline id>
+    Cancels a waiting pipeline of a milestone's branch that the loop pushed,
+    when another one, green, running or waiting, has the same files.
+    Exit 2: not such a duplicate. Exit 1: not cancelled, or not recorded.
 """
 import http.client
 import itertools
@@ -25,12 +32,14 @@ import json
 import re
 import sys
 from contextlib import closing
+from operator import itemgetter
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as L  # noqa: E402
+from branch import HEADS, PROOFS, git, local_refs  # noqa: E402
 
 DECLARATION = Path.home() / ".skillead" / "plombir.json"
 FORM = '{"address": "https://git.example.com", "token": "<access token>"}'
@@ -48,6 +57,8 @@ NO_SUCH_ISSUE = "issue not found"  # never a bare 404: a hidden repository answe
 CLOSED_MARK = "<!-- skillead:closed -->"
 RED = "failed", "failure", "error", "canceled"
 WAITING = "manual", "waiting_approval"
+GROUP = itemgetter("commit_sha", "ref_name", "trigger_type")  # a retry stays in the group of its pipeline
+CANCELLED = PROOFS + "pipelines/"  # then <id>/<kept id>, on the cancelled one's commit
 
 
 def remote():
@@ -206,7 +217,8 @@ def write(method, project, path, fields):
     if not WRITES.fullmatch(f"{method} {path}"):
         raise L.Fail(f"Plombir: `api` does not send `{method} {path}` with fields. Nothing was sent. It writes only a "
                      "new comment, review, milestone, label or pull request, and changes to an issue or a pull "
-                     "request. `skillead plombir create` creates an issue, `skillead plombir merge` merges.")
+                     "request. `skillead plombir create` creates an issue, `skillead plombir merge` merges, "
+                     "`skillead plombir cancel` cancels a duplicate pipeline.")
     return ask(method, f"{repository(project)}/{path}", dict(map(field, fields)))
 
 
@@ -257,37 +269,78 @@ def start(project, default_branch):
                 raise L.Fail(str(error))
 
 
+def latest(pipelines):
+    """By `GROUP`, the last pipeline of each commit, branch and trigger, an agent's runs left out."""
+    last = {}  # by trigger: a run started by hand never hides a red push
+    for pipeline in pipelines:  # the newest first
+        if pipeline["trigger_type"] != "agent_run":
+            last.setdefault(GROUP(pipeline), pipeline)
+    return last
+
+
+def job_statuses(project, pipeline):
+    """The status of each job of that pipeline."""
+    try:
+        return ask("GET", f"{repository(project)}/pipelines/{pipeline['id']}",
+                   read=lambda answer: [job["status"] for stage in answer["stages"] for job in stage["jobs"]])
+    except L.Fail as error:
+        raise L.Fail(f"the jobs of {reference(pipeline, 'pipeline {id}')} cannot be read. {error}")
+
+
+def pipelines_to_judge(pipelines, sha):
+    """The last ones of that commit; for a duplicate the loop cancelled, the last one of the kept one's group."""
+    last = latest(pipelines)
+    judged = [pipeline for pipeline in last.values() if pipeline["commit_sha"] == sha]
+    if all(pipeline["status"] != "canceled" for pipeline in judged):
+        return judged
+    by_id = {str(pipeline["id"]): pipeline for pipeline in pipelines}
+    kept_ids = {}
+    for ref, commit in local_refs().items():
+        if ref.startswith(CANCELLED):
+            number, kept = ref[len(CANCELLED):].split("/")
+            kept_ids[number, commit] = kept
+
+    def followed(pipeline):
+        while pipeline["status"] == "canceled":
+            kept = kept_ids.get((str(pipeline["id"]), pipeline["commit_sha"]))
+            if not kept:
+                break  # a person cancelled it
+            if kept not in by_id:
+                raise L.Refuse(f"Plombir: commit {sha} has not passed, it counts as red: pipeline {kept}, kept in "
+                               f"place of {reference(pipeline, 'pipeline {id}')}, no longer exists. "
+                               "Retry the cancelled one there.")
+            pipeline = last[GROUP(by_id[kept])]
+        return pipeline
+
+    return [followed(pipeline) for pipeline in judged]
+
+
 def check_pipelines(project, sha):
     """Fails or refuses unless, on that commit, the last pipeline of each branch and trigger passed and a job ran."""
-    latest = {}  # by trigger: a run started by hand never hides a red push
+    not_passed = f"Plombir: commit {sha} has not passed"
     # ponytail: reads the whole list, which has no filter by commit; use one when the API has it.
-    for pipeline in get(f"{repository(project)}/pipelines?per_page=100"):
-        if pipeline["commit_sha"] == sha and pipeline["trigger_type"] != "agent_run":
-            latest.setdefault((pipeline["ref_name"], pipeline["trigger_type"]), pipeline)
-    if not latest:
-        raise L.Fail(f"Plombir: not merged, commit {sha} has no pipeline yet. Try again later; "
+    judged = pipelines_to_judge(get(f"{repository(project)}/pipelines?per_page=100"), sha)
+    if not judged:
+        raise L.Fail(f"{not_passed}, it has no pipeline yet. Try again later; "
                      "if none appears, turn CI on for the project, with a workflow that a push starts.")
-    unfinished = [pipeline for pipeline in latest.values() if pipeline["status"] != "success"]
+    unfinished = [pipeline for pipeline in judged if pipeline["status"] != "success"]
     for pipeline in sorted(unfinished, key=lambda pipeline: pipeline["status"] not in RED):
         status, link = pipeline["status"], reference(pipeline, "pipeline {id}")
         if status in RED:
-            raise L.Refuse(f"Plombir: not merged, the pipeline is red ({status}): {link}. "
+            raise L.Refuse(f"{not_passed}, the pipeline is red ({status}): {link}. "
                            "Fix it, then push again, or retry it there when the code is not the cause.")
         if status in WAITING:
-            raise L.Fail(f"Plombir: not merged, the pipeline is waiting for a person's approval ({status}): {link}. "
+            raise L.Fail(f"{not_passed}, the pipeline is waiting for a person's approval ({status}): {link}. "
                          "Approve it there, then try again.")
-        raise L.Fail(f"Plombir: not merged, the pipeline has not passed yet ({status}): {link}. Try again later.")
-    jobs = []  # their statuses: a pipeline is `success` even when all were skipped
-    for pipeline in latest.values():
-        link = reference(pipeline, "pipeline {id}")
-        try:
-            jobs += ask("GET", f"{repository(project)}/pipelines/{pipeline['id']}",
-                        read=lambda answer: [job["status"] for stage in answer["stages"] for job in stage["jobs"]])
-        except L.Fail as error:
-            raise L.Fail(f"Plombir: not merged, the jobs of {link} cannot be read. {error}")
+        raise L.Fail(f"{not_passed}, the pipeline has not passed yet ({status}): {link}. Try again later.")
+    try:  # a pipeline is `success` even when all its jobs were skipped
+        jobs = [status for pipeline in judged for status in job_statuses(project, pipeline)]
+    except L.Fail as error:
+        raise L.Fail(f"{not_passed}, {error}")
     if all(status == "skipped" for status in jobs):
-        raise L.Refuse(f"Plombir: not merged, no CI job ran on commit {sha}: {link}. Correct the conditions of the "
-                       "workflow, or start a pipeline whose jobs run, then merge again.")
+        link = reference(judged[-1], "pipeline {id}")
+        raise L.Refuse(f"{not_passed}, no CI job ran on it: {link}. Correct the conditions of the "
+                       "workflow, or start a pipeline whose jobs run, then check or merge again.")
 
 
 def merge(project, number, sha):
@@ -319,6 +372,82 @@ def merge(project, number, sha):
     print(f"merged {pull['merge_commit_sha']}")
 
 
+def cancel(project, number):
+    """Cancels that pipeline, only when it is a duplicate, and records which one is kept."""
+    try:
+        pipelines = get(f"{repository(project)}/pipelines?per_page=100")
+        pipeline = next((entry for entry in pipelines if str(entry["id"]) == number), None)
+        if pipeline:
+            why = not_cancellable(project, pipeline, pipelines)
+            kept = None if why else find_cover(project, pipeline, pipelines)
+            if not kept:
+                why = why or "no other pipeline, green, running or waiting before it, has the same files"
+                raise L.Refuse(f"Plombir: {reference(pipeline, 'pipeline {id}')} was not cancelled: {why}.")
+            send_cancellation(project, number)
+    except L.Fail as error:
+        raise L.Fail(f"Plombir: pipeline {number} may still be in the queue, or have ended. {error}")
+    if not pipeline:
+        raise L.Fail(f"Plombir: the project {project} has no pipeline {number}. Nothing was cancelled. Check its id.")
+    try:
+        git("update-ref", f"{CANCELLED}{number}/{kept['id']}", pipeline["commit_sha"])
+    except L.Fail as error:
+        raise L.Fail(f"Plombir: {reference(pipeline, 'pipeline {id}')} was cancelled, but this clone could not record "
+                     f"it as a duplicate, so it now counts as red for its commit. Retry it there. {error}")
+    print(f"canceled {number}")
+
+
+def not_cancellable(project, pipeline, pipelines):
+    """Why the loop may not cancel it, whatever its files; empty when it may."""
+    status, ref = pipeline["status"], pipeline["ref_name"]
+    name = ref.removeprefix(HEADS)
+    if status != "pending":
+        return f"it is not waiting for its turn, its state is {status}"
+    if name.startswith("issues/"):
+        return f"it runs on a lot's branch, `{name}`"
+    if not name.startswith("milestones/") or PROOFS + name not in local_refs():
+        if name == ask("GET", repository(project), read=lambda answer: answer["default_branch"]):
+            return f"it runs on the default branch, `{name}`"
+        return f"the loop does not own `{name}`: it did not push that branch from this clone"
+    if pipeline["trigger_type"] != "push":
+        return f"no push started it ({pipeline['trigger_type']}): a run started by hand may hold other jobs"
+    if any(GROUP(entry) == GROUP(pipeline) and entry["id"] < pipeline["id"] for entry in pipelines):
+        return "it is a retry, which someone asked for"
+    return ""
+
+
+def find_cover(project, pipeline, pipelines):
+    """The pipeline that tests the same files in its place, or None."""
+    git("fetch", "-q", "origin")
+    words = git("rev-list", "--all", "--format=%T").split()  # `commit <sha>`, then its tree
+    trees = dict(zip(words[1::3], words[2::3]))
+    files = trees.get(pipeline["commit_sha"])
+    if not files:
+        raise L.Fail(f"Its commit {pipeline['commit_sha']} is not in this clone, so its files cannot be compared.")
+    same = [entry for entry in latest(pipelines).values()
+            if entry["id"] != pipeline["id"] and entry["trigger_type"] in ("push", "pull_request")
+            and trees.get(entry["commit_sha"]) == files]
+    green = (entry for entry in same if entry["status"] == "success"
+             and any(status != "skipped" for status in job_statuses(project, entry)))
+    running = (entry for entry in same if entry["status"] == "running")
+    # The smaller id: two waiting duplicates never cancel each other.
+    waiting = (entry for entry in same if entry["status"] == "pending" and entry["id"] < pipeline["id"])
+    return next(itertools.chain(green, running, waiting), None)
+
+
+def send_cancellation(project, number):
+    path = f"{repository(project)}/pipelines/{number}"
+    try:
+        ask("POST", f"{path}/cancel")
+    except L.Refuse as error:  # it ended, or a person cancelled it
+        raise L.Fail(str(error))
+    except L.Fail as error:
+        _, doubtful = CHANGE
+        if doubtful not in str(error):
+            raise
+        if ask("GET", path, read=lambda answer: answer["pipeline"]["status"]) != "canceled":
+            raise
+
+
 def main(arguments):
     address, _ = instance(of_this_project=arguments == ["project"])
     try:
@@ -342,6 +471,11 @@ def main(arguments):
                 start(project, default_branch)
             case ["merge", project, number, sha]:
                 merge(project, number, sha)
+            case ["cancel", project, number]:
+                cancel(project, number)
+            case ["passed", project, sha]:
+                check_pipelines(project, sha)
+                print(f"passed {sha}")
             case _:
                 raise L.Fail(__doc__)
     except (LookupError, TypeError, AttributeError) as error:

@@ -38,9 +38,15 @@ older instance. What differs from GitHub and GitLab:
   from a clone whose `upstream` is another project.
 - **The PRs stay out of the milestone.** Plombir does not let the loop put a PR
   in a milestone yet: only the issues are in it.
+- **Duplicate pipelines are cancelled.** On the milestone's two branches, the
+  loop cancels a waiting pipeline when another one, green, running or waiting,
+  has the same files. One pipeline always remains for each content. If a
+  protection rule then refuses the merge of the main PR, retry its cancelled
+  pipeline on the instance: the loop never cancels a retry.
 - **What the token may not do stops the loop.** It tells you what the instance
-  refused and what to do, and never tries another way. One exception: if it
-  may not delete the branches of a finished milestone, the run goes on.
+  refused and what to do, and never tries another way. Two exceptions, where
+  the run goes on: it may not delete the branches of a finished milestone, or
+  may not cancel a duplicate pipeline, which the loop then names.
 
 `setup` adds a pipeline, `.plombir-git-ci.yml`, that runs the merge gate on
 every push:

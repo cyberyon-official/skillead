@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 sys.dont_write_bytecode = True
 HOOKS = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOOKS))
+import _lib as L  # noqa: E402
 from test_hooks import ISSUE_GUARD, HookCase, git  # noqa: E402
 
 PLOMBIR = HOOKS / "plombir.py"
@@ -98,6 +99,8 @@ class Answer(BaseHTTPRequestHandler):
                 return self.changed("pulls", number, {**sent, **draft})
             case ["POST", "pulls", number, "merge"]:
                 return self.merge_reply(server.found("pulls", number), sent)
+            case ["POST", "pipelines", number, "cancel"]:
+                return self.cancel_reply(number)
             case ["POST", "issues", "comments", comment, "reactions"]:
                 known = [c["id"] for comments in server.comments.values() for c in comments]
                 if int(comment) not in known or sent != {"content": "eyes"}:
@@ -158,6 +161,21 @@ class Answer(BaseHTTPRequestHandler):
                     {"state": "merged", "merge_commit_sha": MERGE_SHA})
         return CUT if event == "cut after" else (200, {}, {"merge_commit_sha": MERGE_SHA})
 
+    def cancel_reply(self, number):
+        """As the real route: it cancels a running pipeline too."""
+        pipeline = next((entry for entry in self.server.pipelines if str(entry["id"]) == number), None)
+        if pipeline is None:
+            return refusal(404, "pipeline not found")
+        event = self.server.at_cancel.get(pipeline["id"])
+        if event == "cut before":
+            return CUT
+        if event == "a person first":
+            pipeline["status"] = "canceled"
+        if pipeline["status"] in ("success", "failed", "canceled"):
+            return refusal(409, "pipeline is not active")
+        pipeline["status"] = "canceled"
+        return CUT if event == "cut after" else (200, {}, {"id": pipeline["id"], "status": "canceled"})
+
     def log_message(self, *_):
         pass
 
@@ -172,7 +190,7 @@ class FakePlombir(socketserver.ThreadingTCPServer):
         self.external_url = ""
         self.page_size = 1  # of issues, pulls and pipelines, whatever `per_page` asks
         self.health = (200, {}, {"status": "ok", "version": "0.5.1"})
-        self.repository = {"id": 1, "name": "p", "owner_id": 50}
+        self.repository = {"id": 1, "name": "p", "owner_id": 50, "default_branch": "trunk"}
         self.labels = [{"name": "bug"}, {"name": "ready-for-agent"}]
         self.issues, self.pulls, self.pipelines, self.milestones = [], [], [], []
         self.jobs = {}      # pipeline id → the status of each job, one job per stage; the list never shows them
@@ -181,6 +199,7 @@ class FakePlombir(socketserver.ThreadingTCPServer):
         self.collaborators, self.members = [], []
         self.teams = {}     # team id → (permission, its members)
         self.at_merge = {}  # pull request number → what happens when it is merged
+        self.at_cancel = {}  # pipeline id → what happens when it is cancelled
         self.requests = []  # (method, path, Authorization, sent JSON)
         self.reply = None   # (status, headers, answer) in place of the usual one, /health apart
         self.replies = {}   # (method, path in the repository) → the reply of that route
@@ -478,7 +497,8 @@ class Plombir(HookCase):
                 ("POST", "issues", "create"), ("POST", "issues?x", "create"), ("POST", "issues/", "create"),
                 ("POST", "%69ssues", "create"), ("POST", "pulls/1/merge", "merge"),
                 ("POST", "../other/issues", "create"), ("PATCH", "../other/issues/3", "create|merge"),
-                ("POST", "pulls?x", "create|merge"), ("DELETE", "issues/3", "create|merge")]:
+                ("POST", "pulls?x", "create|merge"), ("DELETE", "issues/3", "create|merge"),
+                ("POST", "pipelines/300/cancel", "skillead plombir cancel")]:
             with self.subTest(method=method, path=path):
                 self.expect("error", PLOMBIR, args=["api", method, "g/p", path, "title=x"])
                 self.assertRegex(self.reason, rf"\b({command})\b")
@@ -612,6 +632,210 @@ class Plombir(HookCase):
             self.expect("pass", PLOMBIR, args=["merge", "g/p", "1", f"{1:040x}"])
             self.assertEqual(self.out.strip(), f"merged {MERGE_SHA}")
             self.assertEqual(self.instance.writes(), [])
+
+    def forge(self):
+        """The forge's repository, and its commits by name.
+
+        `lot`, `merged` and `twin` have the same files; `both` and `again` too.
+        """
+        origin, commits = self.repository(), {}
+
+        def read(*arguments):
+            result = L.git("-c", "user.name=t", "-c", "user.email=t@t", *arguments, cwd=origin)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+
+        for name, branch, files, *parents in (
+                ("base", "trunk", "base"),
+                ("lot", "issues/1", "one", "base"),
+                ("twin", "milestones/2.0", "one", "base"),
+                ("merged", "milestones/1.0", "one", "base", "lot"),
+                ("next lot", "issues/2", "three", "base"),
+                ("both", "milestones/1.0", "one and three", "merged", "next lot"),
+                ("again", "issues/3", "one and three", "base")):
+            (origin / "app.txt").write_text(files, encoding="utf-8")
+            read("add", "app.txt")
+            given = [part for parent in parents for part in ("-p", commits[parent])]
+            commits[name] = read("commit-tree", read("write-tree"), *given, "-m", name)
+            read("update-ref", f"refs/heads/{branch}", commits[name])
+        return origin, commits
+
+    def loop_clone(self, origin):
+        """A new clone where the loop pushed its branches; it lacks what was merged on the forge since."""
+        clone = self.repository(origin=str(origin))
+        git(clone, "fetch", "-q", "origin", *(f"refs/heads/trunk:refs/skillead/{branch}" for branch in (
+            "issues/1", "issues/2", "milestones/1.0", "milestones/1.0-delivery")))
+        return clone
+
+    def start_pipelines(self, commits, *rows):
+        """A row: commit, status, branch or full ref[, trigger[, jobs]]; the oldest first, from 300."""
+        for commit, status, branch, *more in rows:
+            ref = branch if branch.startswith("refs/") else f"refs/heads/{branch}"
+            self.pipeline(commits.get(commit, commit), status, ref, *more)
+
+    def without_pipelines(self):
+        instance = self.new_instance()
+        instance.page_size = 50
+        return instance
+
+    def cancel(self, want, number, clone):
+        self.expect(want, PLOMBIR, args=["cancel", "g/p", str(number)], cwd=clone)
+        self.assertEqual(self.out.strip(), f"canceled {number}" if want == "pass" else "")
+        if want != "pass":
+            self.assertNotIn("Traceback", self.reason)
+            self.assertRegex(self.reason, rf"pipeline[ =]#?{number}\b")
+
+    def test_only_a_waiting_duplicate_of_the_milestone_is_cancelled(self):
+        milestone, delivery, pull_request = "milestones/1.0", "milestones/1.0-delivery", "refs/pull/1/head"
+        green, waiting = ("lot", "success", "issues/1"), ("merged", "pending", milestone)
+        new_files = [("next lot", "success", "issues/2"), ("both", "pending", milestone), ("both", "pending", delivery)]
+        skipped = ("skipped", "skipped")
+        running, by_hand, retry = r"\brunning\b", r"\bby hand\b", r"\bretry\b"
+        alone = r"(?i)\bno (other )?pipeline\b|\bcover"
+        cases = [  # name, its pipelines, (pipeline to cancel, verdict, words of the reason)…; the others stay
+            *((f"covered by the lot's {name}",
+               [cover, waiting, ("merged", "pending", delivery), ("next lot", "pending", "issues/2")],
+               (301, "pass", ""), (302, "pass", ""))
+              for name, cover in (("push", green),
+                                  ("pull request", ("lot", "success", pull_request, "pull_request")))),
+            ("covered by a running one", [("lot", "running", "issues/1"), waiting], (301, "pass", "")),
+            ("covered by a running one beside a green one without a job that ran",
+             [("lot", "success", pull_request, "pull_request", skipped), ("lot", "running", "issues/1"), waiting],
+             (302, "pass", "")),
+            ("new files, the older one first", new_files,
+             (301, "deny", alone), (302, "pass", ""), (301, "deny", alone), (302, "deny", r"\bcanceled\b")),
+            ("new files, the newer one first", new_files,
+             (302, "pass", ""), (301, "deny", alone), (302, "deny", r"\bcanceled\b"), (301, "deny", alone)),
+            ("running", [green, ("merged", "running", milestone)], (301, "deny", running)),
+            ("a lot's branch", [("lot", "success", pull_request, "pull_request"), ("lot", "pending", "issues/1")],
+             (301, "deny", r"\blot's branch\b")),
+            ("the default branch", [green, ("twin", "pending", "trunk")], (301, "deny", r"\bdefault branch\b")),
+            ("a person's branch", [green, ("twin", "pending", "milestones/2.0")], (301, "deny", r"\bnot own\b")),
+            ("started by hand", [green, (*waiting, "workflow_dispatch")], (301, "deny", by_hand)),
+            ("a retry of a green one", [green, ("merged", "success", milestone), waiting], (302, "deny", retry)),
+            ("a retry after a red", [green, ("merged", "success", milestone), ("merged", "failed", milestone), waiting],
+             (303, "deny", retry)),
+            ("a retry of the one the loop cancelled", [green, waiting, waiting],
+             (301, "pass", ""), (302, "deny", retry)),
+            *((f"covered only by {name}", [*covers, waiting], (300 + len(covers), "deny", alone)) for name, covers in (
+                ("other files", [("next lot", "success", "issues/2")]),
+                ("a red one", [("lot", "failed", "issues/1")]),
+                ("one that waits for a person", [("lot", "manual", "issues/1")]),
+                ("one started by hand", [(*green, "workflow_dispatch")]),
+                ("an agent's run", [(*green, "agent_run")]),
+                ("a green one retried red", [green, ("lot", "failed", "issues/1")]),
+                ("a green one without a job that ran", [(*green, "push", skipped)]),
+                ("a commit the clone lacks", [("a" * 40, "success", "issues/1")]))),
+            ("two commits the clone lacks", [("a" * 40, "success", "issues/1"), ("b" * 40, "pending", milestone)],
+             (301, "error", "")),
+            ("another project's", [green, waiting], (999, "error", ""))]
+        origin, commits = self.forge()
+        reasons = {}
+        for name, pipelines, *calls in cases:
+            with self.subTest(name):
+                instance, clone = self.without_pipelines(), self.loop_clone(origin)
+                self.start_pipelines(commits, *pipelines)
+                left = {pipeline["id"]: pipeline["status"] for pipeline in instance.pipelines}
+                sent = []
+                for number, want, words in calls:
+                    self.cancel(want, number, clone)
+                    if want == "pass":
+                        left[number] = "canceled"
+                        sent.append(("POST", f"pipelines/{number}/cancel"))
+                    if want == "deny":
+                        self.assertRegex(self.reason, words)
+                        reasons[words] = re.sub(r"[0-9a-f]{40}|\d+", "", self.reason)
+                    self.assertEqual({pipeline["id"]: pipeline["status"] for pipeline in instance.pipelines}, left)
+                    self.assertEqual([write[:2] for write in instance.writes()], sent)
+        with self.subTest("each refusal says its own case"):
+            self.assertEqual(len(set(reasons.values())), len(reasons), reasons)
+
+    def test_a_cancellation_that_fails_names_the_pipeline_left(self):
+        route, jobs = ("POST", "pipelines/301/cancel"), ("GET", "pipelines/300")
+        origin, commits = self.forge()
+        merged = commits["merged"]
+        for name, replies, event, sent in (("refused", {route: (403, {}, ECHO)}, None, 1),
+                                           ("outage", {route: (500, {}, ECHO)}, None, 1),
+                                           ("a person cancelled it first", {}, "a person first", 1),
+                                           ("cut before", {}, "cut before", 1),
+                                           ("cut after", {}, "cut after", 1),
+                                           ("no fetch", {}, None, 0),
+                                           ("jobs unreadable", {jobs: (500, {}, ECHO)}, None, 0)):
+            with self.subTest(name):
+                instance, clone = self.without_pipelines(), self.loop_clone(origin)
+                self.start_pipelines(commits, ("lot", "success", "issues/1"), ("merged", "pending", "milestones/1.0"))
+                if name == "no fetch":
+                    git(clone, "remote", "set-url", "origin", str(self.tmp / "missing"))
+                instance.replies, instance.at_cancel = replies, {301: event}
+                self.cancel("pass" if event == "cut after" else "error", 301, clone)
+                self.assertEqual([write[:2] for write in instance.writes()], [route] * sent)
+                self.assertNotIn(TOKEN, self.reason + self.out)
+                passed = {"args": ["passed", "g/p", merged], "cwd": clone}
+                instance.replies = {}
+                if event == "cut after":
+                    self.expect("pass", PLOMBIR, **passed)
+                    self.assertEqual(self.out.strip(), f"passed {merged}")
+                    continue
+                if event != "a person first":  # that one has left the queue
+                    self.assertRegex(self.reason, r"\bqueue\b")
+                    self.expect("error", PLOMBIR, **passed)
+                    self.assertIn("not passed yet", self.reason)
+                    instance.pipelines[0]["status"] = "canceled"  # by a person, later
+                self.expect("deny", PLOMBIR, **passed)
+                self.assertRegex(self.reason, r"\bred\b")
+
+    def test_a_duplicate_the_loop_cancelled_does_not_block_its_commit(self):
+        milestone, delivery, pull_request = "milestones/1.0", "milestones/1.0-delivery", "refs/pull/1/head"
+        green, running = ("lot", "success", "issues/1"), ("lot", "running", "issues/1")
+        waiting = ("merged", "pending", milestone)
+        skipped = ("lot", "success", pull_request, "pull_request", ("skipped", "skipped"))
+        two_waiting = [("both", "pending", milestone), ("both", "pending", delivery)]
+        red, unfinished = r"\bred\b(?s:.)*pipeline=300\b", r"\bnot passed yet\b(?s:.)*pipeline=300\b"
+        cases = [  # name, its pipelines, steps, verdict, words of the reason
+            # A step: a pipeline the loop cancels, {pipeline: its new status, None once deleted}, or a new pipeline.
+            ("kept one green", [green, waiting, ("merged", "pending", delivery)], [301, 302], "pass", ""),
+            ("kept one green, an older one running", [("twin", "running", "milestones/2.0"), green, waiting], [302],
+             "pass", ""),
+            ("kept one red", [running, waiting], [301, {300: "failed"}], "deny", red),
+            ("kept one red, then retried green", [running, waiting], [301, {300: "failed"}, green], "pass", ""),
+            ("kept one green, then retried red", [green, waiting], [301, ("lot", "failed", "issues/1")],
+             "deny", r"\bred\b(?s:.)*pipeline=302\b"),
+            ("kept one cancelled by a person", [running, waiting], [301, {300: "canceled"}], "deny", red),
+            ("kept one running", [running, waiting], [301], "error", unfinished),
+            ("kept one deleted", [green, waiting], [301, {300: None}], "deny", r"\bred\b"),
+            ("lot's pull request skipped after its push", [green, skipped, waiting], [302], "pass", ""),
+            ("lot's pull request skipped before its push", [skipped, green, waiting], [302], "pass", ""),
+            ("kept one cancelled for a green one", two_waiting, [301, ("again", "success", "issues/3"), 300],
+             "pass", ""),
+            ("kept one cancelled for a red one", two_waiting,
+             [301, ("again", "running", "issues/3"), 300, {302: "failed"}],
+             "deny", r"\bred\b(?s:.)*pipeline=302\b"),
+            ("cancelled by a person beside a green one", [green, ("merged", "canceled", milestone)], [],
+             "deny", r"\bred\b(?s:.)*pipeline=301\b")]
+        origin, commits = self.forge()
+        for name, pipelines, steps, want, words in cases:
+            with self.subTest(name):
+                instance, clone = self.without_pipelines(), self.loop_clone(origin)
+                self.start_pipelines(commits, *pipelines)
+                for step in steps:
+                    if isinstance(step, int):
+                        self.cancel("pass", step, clone)
+                    elif isinstance(step, tuple):
+                        self.start_pipelines(commits, step)
+                    else:
+                        (number, status), = step.items()
+                        pipeline = next(entry for entry in instance.pipelines if entry["id"] == number)
+                        pipeline["status"] = status
+                        instance.pipelines = [entry for entry in instance.pipelines if entry["status"]]
+                sha = commits["both" if pipelines is two_waiting else "merged"]
+                self.pull(1, head_sha=sha)
+                for command, done in ((["passed", "g/p", sha], f"passed {sha}"),
+                                      (["merge", "g/p", "1", sha], f"merged {MERGE_SHA}")):
+                    self.expect(want, PLOMBIR, args=command, cwd=clone)
+                    self.assertEqual(self.out.strip(), done if want == "pass" else "")
+                    if want != "pass":
+                        self.assertIn(f"commit {sha} has not passed", self.reason)
+                        self.assertRegex(self.reason, words)
 
     def main_pull(self, number, text, **more):
         """A merged main PR whose text names its own head as checked."""

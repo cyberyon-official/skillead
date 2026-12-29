@@ -120,6 +120,9 @@ What hosts a project and its issues: GitHub, GitLab or Plombir. A closed list.
 **Declared instance**:
 The Plombir instance whose address and access token the user declares once, outside any repository. A project whose remote is on its host is a Plombir project, whatever the host is called.
 
+**Duplicate pipeline**:
+On Plombir, a waiting pipeline of the **Integration branch** or the **Delivery branch** whose files another pipeline, green, running or waiting, also tests. The loop cancels it; one pipeline always remains for each content.
+
 ### Distribution
 
 **Packaging**:
