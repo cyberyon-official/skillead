@@ -13,6 +13,10 @@ Exit 1 = forge or usage error, never a refusal.
   check.py answers <gh|glab|plombir> <project> <n>
     WRITES on the forge: 👀 on each answer. Then prints the loop's questions
     and the comments of people who can write, for issue.md.
+  check.py created <gh|glab|plombir> <project> <n>
+    Reads only. Prints `<slug> #<number> <link>` for each issue, open or
+    closed, that a person who can write published from a draft of request
+    issue n. Exit 0 and no line: none.
   check.py milestone <gh|glab|plombir> <project> [<number or title>]
     Prints `<key> <title>`, the `queue:` line (its open issues), then the
     `branch:` line, a name Git and a shell accept. The key is unique in the
@@ -40,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as L  # noqa: E402
 import plombir  # noqa: E402
 
-USAGE = "usage: check.py issue|answers|milestone|contract|overlap …"
+USAGE = "usage: check.py issue|answers|created|milestone|contract|overlap …"
 NEED_ID = re.compile(r"(?<!\w)N[0-9]+(?!\w)")
 WAITING = "blocked-waiting"
 QUESTION = "<!-- skillead:question -->"
@@ -163,6 +167,11 @@ def writers(forge: str, project: str, authors: set) -> set:
     return {number for number in able if not ask_forge([forge, "api", f"users/{number}"])["bot"]}
 
 
+def by_local_person(entry: dict) -> bool:
+    """False for a Plombir issue or comment that a bot wrote or an import copied."""
+    return not entry.get("author_bot_owner") and not entry.get("original_author")
+
+
 def thread(forge: str, project: str, n: str) -> list:
     """The questions of the loop on issue n and what people who can write said, oldest first."""
     try:
@@ -182,7 +191,7 @@ def thread(forge: str, project: str, n: str) -> list:
                          "url": c.get("html_url") or f"comment {c['id']} of #{n} on {address}",
                          "by": {"id": c["author_id"], "username": c["author"]}}
                         for c in forge_list(forge, f"{plombir.repository(project)}/issues/{n}/comments")
-                        if not c.get("author_bot_owner") and not c.get("original_author")]
+                        if by_local_person(c)]
         else:
             raise L.Fail(f"unknown forge: {forge}")
         comments = [c for c in comments if not c["body"].startswith(LOOP_NOTE)]
@@ -225,6 +234,31 @@ def check_answers(forge: str, project: str, n: str) -> None:
     for entry in entries:
         who = "Question of the loop" if entry["kind"] == "question" else f"{entry['kind'].title()} of {entry['author']}"
         print(f"\n### {who} — {entry['url']}\n\n{entry['body']}")
+
+
+def check_created(forge: str, project: str, n: str) -> None:
+    trace = re.compile(rf"\s*<!-- skillead:draft {re.escape(n)}/(\S+) -->")
+    try:
+        if forge == "gh":  # its list of issues holds the pull requests
+            issues = [(i["body"], (i["user"] or {"id": None})["id"], f"#{i['number']} {i['html_url']}")
+                      for i in forge_list(forge, f"repos/{project}/issues?state=all") if "pull_request" not in i]
+        elif forge == "glab":
+            issues = [(i["description"], i["author"]["id"], f"#{i['iid']} {i['web_url']}")
+                      for i in forge_list(forge, f"projects/{project}/issues?scope=all")]
+        elif forge == "plombir":
+            issues = [(i["body"], i["author_id"], plombir.reference(i))
+                      for i in forge_list(forge, f"{plombir.repository(project)}/issues")
+                      if by_local_person(i)]
+        else:
+            raise L.Fail(f"unknown forge: {forge}")
+        found = [(draft[1], author, link) for body, author, link in issues if (draft := trace.match(body or ""))]
+        able = writers(forge, project, {author for _, author, _ in found}) if found else set()
+    except (KeyError, TypeError, AttributeError):
+        raise L.Fail(f"{forge}: unreadable issues or members of {project}. Which drafts are already created "
+                     "is unknown. Run the same command again.")
+    for slug, author, link in found:
+        if author in able:
+            print(slug, link)
 
 
 # ---------------------------------------------------------------- milestone
@@ -388,6 +422,8 @@ def main(argv):
         check_issue(argv[1], argv[2], argv[3], argv[4:])
     elif mode == "answers" and len(argv) == 4:
         check_answers(*argv[1:])
+    elif mode == "created" and len(argv) == 4:
+        check_created(*argv[1:])
     elif mode == "milestone" and len(argv) in (3, 4):
         check_milestone(*argv[1:])
     elif mode == "contract" and len(argv) == 2:

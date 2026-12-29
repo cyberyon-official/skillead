@@ -343,9 +343,11 @@ class Plombir(HookCase):
         self.declare(self.instance.address)
         return self.instance
 
-    def issue(self, number, body="", state="open", labels=None, milestone=None):
+    def issue(self, number, body="", state="open", labels=None, milestone=None, author=(50, "owner"), **more):
+        """A new issue; author = (account id, name)."""
         self.instance.issues.append({"id": 900 + number, "number": number, "title": f"Issue {number}", "body": body,
-                                     "state": state, "labels": labels, "milestone_id": milestone})
+                                     "state": state, "labels": labels, "milestone_id": milestone,
+                                     "author_id": author[0], "author": author[1], "original_author": None, **more})
 
     def comment(self, number, author, text, **more):
         """The id of a new comment on an issue; author = (account id, name)."""
@@ -755,6 +757,33 @@ class Plombir(HookCase):
                             f"### Answer of {person} — {link}", "Blue."])
                     self.assertEqual(set(instance.eyes), {answer})
                 instance.eyes.clear()
+
+    def test_only_a_draft_published_by_a_writer_counts_as_created(self):
+        def member(account, name, permission):
+            # A row's own id is another account's: the owner's.
+            return {"id": 50, "user_id": account, "username": name, "permission": permission, "is_bot": False}
+
+        ann, reader = (51, "ann"), (52, "reader")
+        self.instance.collaborators = [member(*ann, "write"), member(*reader, "read")]
+        line = "<!-- skillead:draft 7/{} -->\n**Category:** bug".format
+        link = "https://git.example.com/g/p/issues/3"
+        created = {"args": ["created", "plombir", "g/p", "7"]}
+        self.issue(2, None)
+        self.issue(3, line("export-csv"), state="closed", html_url=link)
+        self.issue(4, line("import-csv"), author=ann)  # each issue is on its own page
+        self.issue(5, line("export-csv"), author=reader)
+        # An import names a local account as the author, and the stranger who wrote it beside.
+        self.issue(6, line("import-csv"), original_author="octocat")
+        self.issue(7, line("export-csv"), author_bot_owner="ann")
+        self.expect("pass", CHECK, **created)
+        self.assertEqual(sorted(self.out.splitlines()), [f"export-csv #3 {link}",
+                                                         f"import-csv #4 on {self.instance.address}"])
+
+        del self.instance.issues[2]["author_id"]
+        self.expect("error", CHECK, **created)
+        self.assertEqual(self.out, "")
+        self.assertNotIn("Traceback", self.reason)
+        self.assertRegex(self.reason, r"(?i)plombir")
 
     def test_blocked_labels_hold_an_issue(self):
         self.issue(1)

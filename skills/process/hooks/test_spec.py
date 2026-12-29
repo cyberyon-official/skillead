@@ -10,6 +10,8 @@
                (main PR, default branch, an issue's milestone) stays theirs
   main PR      a draft that closes nothing until the final checks pass on it
   Plombir      PLOMBIR.md keeps its rules, and every agent is handed them
+  request      with its option only, the issue command asks on the forge, and
+               creates nothing unasked or twice
 """
 import ast
 import re
@@ -179,12 +181,21 @@ class OneWayIn(unittest.TestCase):
         self.assertNotRegex(text, r"gh issue edit|-X PUT")
 
 
-class MainPr(unittest.TestCase):
-    MARK = "skillead:checked"
-    STOP = "BLOCKED: main PR"
-
+class TextCase(unittest.TestCase):
     def flat(self, text):
         return " ".join(text.split())
+
+    def assert_in_order(self, text, *patterns):
+        position = 0
+        for pattern in patterns:
+            found = re.compile(pattern).search(text, position)
+            self.assertIsNotNone(found, f"missing, or too early: {pattern}")
+            position = found.end()
+
+
+class MainPr(TextCase):
+    MARK = "skillead:checked"
+    STOP = "BLOCKED: main PR"
 
     def rules(self):
         """Raw text of each numbered rule of § Milestone."""
@@ -198,13 +209,6 @@ class MainPr(unittest.TestCase):
         others = "".join(phase for phase in phases if phase is not publish)
         step = publish.partition("**A milestone run**")[2].partition("\n8. ")[0]
         return self.flat(step), others
-
-    def assert_in_order(self, text, *patterns):
-        position = 0
-        for pattern in patterns:
-            found = re.compile(pattern).search(text, position)
-            self.assertIsNotNone(found, f"missing, or too early: {pattern}")
-            position = found.end()
 
     def around(self, text, words, before=0, after=600):
         """The text near `words`, or nothing when they are missing."""
@@ -347,6 +351,145 @@ class MainPr(unittest.TestCase):
             entry = self.flat(L.read_text(PLUGIN / "CONTEXT.md").partition("\n**Main PR**:\n")[2].partition("\n**")[0])
             self.assertRegex(entry, r"\bjoins?\b[^.]*\bmilestone\b")
             self.assertRegex(entry, r"\bmilestone\b[^.]*\bPlombir\b|\bPlombir\b[^.]*\bmilestone\b")
+
+
+class RequestIssue(TextCase):
+    ISSUE = PLUGIN / "skills" / "issue" / "SKILL.md"
+    FORGES = r"<gh\|glab\|plombir>"
+
+    def section(self, name):
+        return "\n".join(L.section(L.read_text(self.ISSUE), name))
+
+    def step(self, number):
+        """Step `### <number>. …` of the command on one line, or nothing when it is missing."""
+        found = re.search(rf"(?ms)^### {number}\. (.*?)(?=^### |\Z)", self.section("Steps"))
+        return self.flat(found[1]) if found else ""
+
+    def part(self, name):
+        """Raw text of `<k>. **<name>**` in § On a request issue, or nothing when it is missing."""
+        found = re.search(rf"(?ms)^\d\. \*\*{name}\*\*(.*?)(?=^\d\. \*\*|\Z)", self.section("On a request issue"))
+        return found[1] if found else ""
+
+    def test_the_issue_command_asks_on_the_forge_only_with_the_option(self):
+        with self.subTest("the hint names the option"):
+            self.assertRegex(L.read_text(self.ISSUE), r"(?m)^argument-hint: .*--request <issue number>")
+        guard = self.step(0)
+        with self.subTest("the option takes a number and nothing beside it"):
+            self.assertRegex(guard, r"--request\b.{0,200}\bnumber\b.{0,200}→ § On a request issue\b")
+            self.assertRegex(guard, r"→ § On a request issue\b.{0,80}\b(else|otherwise)\b[^.]{0,120}\bstop\b")
+        with self.subTest("without the option, the section is not read"):
+            self.assertRegex(guard, r"(?i)\bwithout (the option|it|`--request`)[^.]*\b(not|never) read\b")
+        chat = self.step(3)
+        with self.subTest("the ordinary command still asks in the chat"):
+            for words in ("Print the draft(s) in full", "The user edits or accepts in chat",
+                          "wait for the user's go again", "Nothing is created before this go."):
+                self.assertIn(words, chat)
+        with self.subTest("an unattended run is no go in the chat"):
+            copilot = self.flat(self.section("On GitHub Copilot CLI only"))
+            self.assertRegex(copilot, r"\bunattended run is not a go\b")
+            self.assertIn("§ On a request issue", copilot)
+
+        ask, section = self.flat(self.part("Ask")), self.flat(self.section("On a request issue"))
+        with self.subTest("a question is one comment, then the end of the run"):
+            self.assertRegex(ask, r"\bone comment\b.{0,60}\bthe run ends\b")
+            self.assertIn("`PUBLISH-FAILED`", ask)
+        for command in (r"gh issue comment <n> -R <project> --body-file -",
+                        r"glab api -X POST projects/<project>/issues/<n>/notes -F body=@-",
+                        r"skillead plombir api POST <project> issues/<n>/comments body=@-"):
+            with self.subTest("one command per forge posts, the marker first", command=command):
+                self.assertEqual(section.count(command), 1)
+                self.assertRegex(ask, r"\{ echo '<!-- skillead:question -->'; cat [^|]*; \} \| " + re.escape(command))
+        with self.subTest("the comment with the links has the marker too"):
+            self.assertRegex(ask, r"<!-- skillead:question -->`[^.]*\blast comments?\b")
+            self.assertRegex(ask, r"(?i)\bonly the comment that ends a whole creation starts with \"Created:\"")
+        with self.subTest("each draft is whole, with its line"):
+            self.assert_in_order(ask, r"\bin full\b", r"`# <title>`", r"`<!-- skillead:draft <n>/<slug> -->`",
+                                 r"\bbody\b")
+            self.assertRegex(ask, r"\bslug never changes\b")
+        with self.subTest("the comment is read without the files of the run"):
+            self.assertRegex(ask, r"(?i)\b(no|never a) local path\b")
+
+    def test_a_new_run_on_a_request_issue_creates_nothing_unasked_or_twice(self):
+        section, read = self.flat(self.section("On a request issue")), self.flat(self.part("Read"))
+        answers = rf"`skillead check answers {self.FORGES} <project> <n>`"
+        created = rf"`skillead check created {self.FORGES} <project> <n>`"
+        with self.subTest("the account, then the answers, come before the recon"):
+            self.assert_in_order(section, r"`gh api user`", answers, r"\brecon\b")
+            self.assertRegex(read, created)
+        with self.subTest("an account whose questions never count posts nothing"):
+            for words in (r"`User`", r"`permissions\.push`", r"`bot`", r"`access_level`", r"\b30\b", r"\bsay why\b"):
+                self.assertRegex(read, words)
+        with self.subTest("a failed read is not an empty thread"):
+            self.assertRegex(read, r"\bnon-zero exit\b[^.]*→ post nothing, create nothing\b")
+            self.assertRegex(read, r"\bempty output\b[^.]*\bonly with exit 0\b")
+        with self.subTest("the filtered thread alone gives a go"):
+            self.assertRegex(read, r"\bonly source of a go\b")
+
+        cases = [self.flat(case) for case in re.split(r"(?m)^ *- ", self.part("Decide"))[1:]]
+        positions = []
+        for name, condition, effects in (
+                ("no question", r"\bno question\b", (r"→ steps 1 to 3\b", r"\bnot its own duplicate\b")),
+                ("all created", r"\bany question\b[^→]*\"Created:\"", (r"→[^.]*\blinks\b", r"\bwhatever was said\b")),
+                ("no answer", r"\bnothing after the latest question\b", (r"→[^.]*\bnothing posted\b",)),
+                ("created, not told", r"\bevery one of the latest drafts\b[^→]*\balready created\b",
+                 (r"→[^.]*\"Created:\"",)),
+                ("change", r"\bchange\b[^→]*\bafter the latest drafts\b[^→]*\beven with a go\b",
+                 (r"→[^.]*\bamend\b[^.]*\bin full\b", r"\balready created keeps its text\b", r"\bno longer changes\b",
+                  r"\bmilestone already named\b[^.]*\bnot asked again\b")),
+                ("go", r"\bgo after the latest drafts\b[^→]*\bmilestone\b",
+                 (r"→ step 4\b[^.]*\bwithout recon\b", rf"`skillead check milestone {self.FORGES} <project>`",
+                  r"\bwithout a name\b", r"(?i)\bexit 2 is the normal answer\b", r"(?i)\bexit 1 is a failed read\b")),
+                ("draft given up", r"\bgives the draft up\b",
+                 (r"→ one comment\b[^.]*\bnothing is created\b", r"\bEnd\b")),
+                ("other ruling", r"\bany other ruling\b",
+                 (r"→ steps 1 to 3\b", r"\bnone asked again\b", r"`related`, never `duplicate-open`")),
+                ("incomplete", r"\belse\b", (r"→ ask only for what is missing\b", r"\bthe milestone alone\b"))):
+            with self.subTest("a case has its effect", case=name):
+                found = [k for k, case in enumerate(cases) if re.match(rf"(?i)[^→]*?{condition}[^→]*→", case)]
+                self.assertTrue(found, "no such case")
+                positions.append(found[0])
+                for effect in effects:
+                    self.assertRegex(cases[found[0]], effect)
+        with self.subTest("the cases keep their order"):
+            self.assertEqual(len(positions), 9)
+            self.assertEqual(positions, sorted(set(positions)))
+
+        publish = self.flat(self.part("Publish"))
+        with self.subTest("the drafts are cut, never retyped"):
+            self.assertRegex(publish, r"`sed -n`[^.]*\blatest question that holds drafts\b[^.]*\bnever retyped\b")
+        paragraphs = [self.flat(text) for text in re.split(r"\n\s*\n", L.read_text(PLUGIN / "agents/issue-publisher.md"))]
+        on_request = " ".join(text for text in paragraphs if "request issue" in text)
+        ordinary = " ".join(text for text in paragraphs if "request issue" not in text)
+        with self.subTest("the publisher first reads what is created"):
+            self.assert_in_order(on_request, r"(?i)\bbefore creating\b", created,
+                                 r"(?i)\bnon-zero exit → `PUBLISH-FAILED`, nothing created\b",
+                                 r"\balready created\b", r"\bnot created again\b")
+        with self.subTest("the publisher creates no second milestone and no label"):
+            self.assertRegex(on_request, r"(?i)\"create it\"[^.]*\bfirst looked for by its title\b[^.]*\bopen\b")
+            self.assertRegex(on_request, r"\blabels\b[^.]*\bproject's list\b")
+            self.assertRegex(on_request, r"\bnever a new one\b")
+        with self.subTest("without a request issue, the publisher's brief is as before"):
+            for words in ("exactly as written", "No rewrite, no issue beyond the drafts.",
+                          "Your prompt names no milestone → set none and ask nothing."):
+                self.assertIn(words, ordinary)
+            self.assertNotIn("check created", ordinary)
+
+    def test_the_docs_say_how_a_request_issue_is_answered(self):
+        inside = L.section(L.read_text(PLUGIN / "README.md"), "What's inside")
+        own = [line for line in inside if line.startswith("| `/skillead:issue` |") or not line.startswith("|")]
+        readme = self.flat("\n".join(own))
+        for name, pattern in {
+                "the option": r"`/skillead:issue --request <[^>]+>`",
+                "who can answer": r"\bcan write\b",
+                "a new run after an answer": r"(?i)\b(start|run)\b[^.]*\bagain\b|\bnew run\b",
+                "one run at a time": r"\bone at a time\b",
+                "the bot limit": r"\bbot\b"}.items():
+            with self.subTest("README.md", says=name):
+                self.assertRegex(readme, pattern)
+        entry = self.flat(L.read_text(PLUGIN / "CONTEXT.md").partition("\n**Request issue**:\n")[2].partition("\n**")[0])
+        for word in ("description", "comments", "drafts", "questions", "answers"):
+            with self.subTest("CONTEXT.md", names=word):
+                self.assertRegex(entry, rf"\b{word}\b")
 
 
 class OnPlombir(unittest.TestCase):

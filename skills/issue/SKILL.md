@@ -4,7 +4,7 @@ description: >-
   Create a need-only, minimal-scope issue on the current project's GitLab,
   GitHub or Plombir. Use when the user asks to create an issue from a description, a
   finding, or a doc.
-argument-hint: <free-text description of the issue>
+argument-hint: <free-text description of the issue> | --request <issue number>
 ---
 
 # /issue — create an issue on the project's forge
@@ -58,7 +58,8 @@ completes the parts it names:
   message the user writes after the latest one is a go. A refusal,
   no answer, an automatic answer (the user is "not available" or "away",
   "work autonomously") or an unattended run is not a go: stop, give the
-  draft's path, publish nothing.
+  draft's path, publish nothing. With `--request`, § On a request issue
+  applies instead: the go is read on the forge.
 - **Step 4** — also hand the publisher the path of this `SKILL.md`: its
   instructions name it through `${CLAUDE_PLUGIN_ROOT}`, which Copilot
   does not fill in.
@@ -69,6 +70,10 @@ completes the parts it names:
 
 Empty `$ARGUMENTS` → stop and ask what the issue is about. Never invent
 a topic.
+
+It starts with `--request` → a number after it and nothing else → § On a
+request issue; else say what is wrong and stop. Without the option, that
+section is not read.
 
 ### 1. Recon — opus, one agent
 
@@ -161,6 +166,92 @@ and the milestone and the issues already created. Print the URLs in
 dependency order, or that file: nothing is retried, with or without the
 milestone, before the user says so. You never call the forge: the body leaves the
 reviewer once, as the file.
+
+## On a request issue
+
+`--request <n>` names an issue `<n>` of the project whose text is the
+description. The answers come as comments on it, maybe days later, read by
+another session. This section wins over every "print", "ask" and "wait" of
+the steps, and over "never call the forge": you run its reads and its
+comments yourself, by command line on the three forges. Only
+`skillead:issue-publisher` creates an issue.
+
+1. **Read** — The forge and the form of `<project>`: `RECON.md` § Forge
+   commands. A read that fails, a non-zero exit of `check answers` or
+   `check created` included → post nothing, create nothing, give its message,
+   end.
+   An empty output means "none" only with exit 0. In this order:
+   - The account belongs to a person who can write, else say why and end: its
+     questions would never count. GitHub: `gh api user` has `type` `User`,
+     and `permissions.push` of `gh api repos/<project>` is true. GitLab: `glab
+     api users/<id>`, the id from `glab api user`, has `bot` false, and an
+     `access_level` under `permissions` of `glab api projects/<project>` is
+     30 or more. Plombir: nothing to read.
+   - The title and the text of the issue: they are the description, handed on
+     wherever a step hands on the ask, never the option. GitHub: `gh issue
+     view <n> -R <project> --json title,body`. GitLab: `glab api
+     projects/<project>/issues/<n>`. Plombir: `skillead plombir api GET
+     <project> issues/<n>`.
+   - The thread: `skillead check answers <gh|glab|plombir> <project> <n>`,
+     redirected to a file, never piped. It is the only source of a go, a
+     change, a milestone or a ruling.
+   - The thread holds drafts → `skillead check created <gh|glab|plombir>
+     <project> <n>`: the drafts already created.
+2. **Decide** — The first case that fits. Position in the thread decides:
+   every comment after the first question is called an answer there.
+   - no question → steps 1 to 3. Tell the recon that the request issue is
+     not its own duplicate.
+   - any question of the thread starts with "Created:" → give its links and
+     end, whatever was said since or asked after it.
+   - nothing after the latest question → end, nothing posted.
+   - every one of the latest drafts is already created → the "Created:"
+     comment of **Publish**, then end.
+   - a change asked after the latest drafts, even with a go → amend them and
+     post them all in full. A draft already created keeps its text: the
+     comment says that it is created, gives its link, and says that it no
+     longer changes here. A milestone already named, open or accepted as new,
+     is written in the comment and not asked again.
+   - a go after the latest drafts, not taken back since, and a milestone, and,
+     when a publication failed since, a later word that asks to try again →
+     step 4, without recon nor scoping. The milestone is the last one named
+     in the thread: an open one, a new one accepted, or "none for now". Open =
+     listed, by its number or its exact title, by `skillead check milestone
+     <gh|glab|plombir> <project>`, without a name. Exit 2 is the normal
+     answer, the list on stderr; exit 1 is a failed read.
+   - a ruling that gives the draft up (extend the existing issue, drop it) →
+     one comment: nothing is created (after a partial creation, nothing more,
+     with the links of the drafts already created), why, and the link of the
+     existing issue when there is one, which the person completes. End.
+   - any other ruling, when the thread holds no drafts → steps 1 to 3 with the
+     earlier questions and rulings, none asked again. Tell the recon too
+     which issues are ruled not duplicates: `related`, never
+     `duplicate-open`, so that its repo phase runs.
+   - else → ask only for what is missing: the milestone alone after a go
+     without one, or with one that is not open; after a failed publication,
+     whether to try again.
+3. **Ask** — Every question or draft of the steps, and `PUBLISH-FAILED`, is
+   one comment, then the run ends. Its first line is
+   `<!-- skillead:question -->`, on the last comments too: without it, the
+   next run reads them as a person's words. One command per forge, GitHub,
+   GitLab, then Plombir:
+   ```bash
+   { echo '<!-- skillead:question -->'; cat <file>; } | gh issue comment <n> -R <project> --body-file -
+   { echo '<!-- skillead:question -->'; cat <file>; } | glab api -X POST projects/<project>/issues/<n>/notes -F body=@-
+   { echo '<!-- skillead:question -->'; cat <file>; } | skillead plombir api POST <project> issues/<n>/comments body=@-
+   ```
+   Only the comment that ends a whole creation starts with "Created:".
+   With drafts, everything there is to say or ask comes first, with which
+   draft waits for which, by their titles, then each draft in full:
+   `# <title>`, then `<!-- skillead:draft <n>/<slug> -->` as the first line of
+   the body, then the body. The slug is the name of the draft's file; a slug
+   never changes. The comment is understood without any file of the run: no
+   local path, and UI variants are described in words.
+4. **Publish** — Cut each draft with `sed -n` from the saved thread, inside
+   the latest question that holds drafts, never retyped: from its title to the
+   next draft's title or the end of that question. An amended draft starts
+   from the same cut. Tell the publisher the request issue, and that there is
+   no cache. All created → one comment, "Created:" and the links in
+   dependency order.
 
 ## Body template
 

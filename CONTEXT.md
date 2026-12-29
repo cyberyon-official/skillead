@@ -59,6 +59,10 @@ One issue's run through the loop, from contract to merge into the integration br
 An issue the loop holds until a person answers its question. It has the label `blocked-waiting` and, in one comment, the question. An answer is a comment posted after the loop's latest question by a person who can write to the project, never by the loop. 👀 on an answer means the loop has read it; it stays the decision. The issues that depend on a waiting issue wait too.
 _Avoid_: paused issue, pending issue
 
+**Request issue**:
+The issue `/skillead:issue --request` starts from. Its title and text are the description; its comments carry the drafts, the questions and the answers. Only a person who can write to the project answers, never the agent.
+_Avoid_: source issue, parent issue
+
 **Slot**:
 A numbered lane of the loop with its own worktree, database and QA ports; slot 1 by default, more only when the user asks for parallel loops.
 
