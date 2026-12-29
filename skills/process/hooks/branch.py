@@ -66,13 +66,17 @@ def push(name: str, commit: str = "HEAD") -> None:
 def delete(name: str, main_pr_head: str = "", default: str = "") -> None:
     tip = forge_branches().get(name)
     if tip:
-        if main_pr_head:
-            allowed = not adds(tip, main_pr_head) or (
-                adds(tip, default) and not adds(tip, main_pr_head, default, but_merges=True))
-        else:
-            allowed = is_the_loops(name, tip)
-        if not allowed:
-            raise refusal(name, name, "on the forge")
+        if not main_pr_head:
+            if not is_the_loops(name, tip):
+                raise refusal(name, name, "on the forge")
+        elif adds(tip, main_pr_head):
+            if not adds(tip, default):
+                raise L.Refuse(f"the branch `{name}` was kept: it goes beyond the main PR's head, but `{default}` "
+                               "already contains all of it. Delete it by hand if nobody uses it.")
+            if adds(tip, main_pr_head, default, but_merges=True):
+                raise L.Refuse(f"the branch `{name}` was kept: it holds commits that neither the main PR nor "
+                               f"`{default}` has. Merge them or move them to another branch, or delete this branch "
+                               "if they are not needed.")
         write(name, tip, "")
     git("update-ref", "-d", PROOFS + name)
 

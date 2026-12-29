@@ -820,7 +820,7 @@ These rules complete the steps of this skill and win where they differ;
 an ordinary run (§ Start) never reads them.
 
 1. **Start** — right after Step 0's Forge facts, before anything that
-   writes, spawns or arms: `skillead check milestone <gh|glab|plombir> <project>
+   writes, spawns or arms but the cleanup below: `skillead check milestone <gh|glab|plombir> <project>
    '<name>'`, the name as ONE quoted argument whatever it holds, left out
    when empty. Exit 0 → `<key> <title>`, then the `queue:` line and the
    `branch:` line. Exit 2,
@@ -833,6 +833,42 @@ an ordinary run (§ Start) never reads them.
    title and the `branch:` line, on a resume too: `/skillead:milestone <name
    as typed>` is the command that goes on after any stop. On Plombir, the
    rules **Project** and **Start** of `PLOMBIR.md` come first.
+
+   **Finished milestones** — the cleanup, when a name was typed: just before
+   `skillead check milestone`, whose answer never cancels it, and after
+   Step 0's **Which run**, which can stop the start first. One
+   `git ls-remote --heads origin`, then the `state.md` of each
+   `<repo>-milestone-*`. Below, `<integration>` is the branch of its
+   `integration:` line, and "both" are that branch and
+   `<integration>-checked`. No such line, or neither is still there → passed
+   over in silence. Else the first case that holds:
+   1. The last PR of this repository from `<integration>-checked` to
+      `<default>`, whichever run opened it (rule 2's request), is not merged,
+      or there is none → nothing deleted, nothing said.
+   2. A lot in a slot, `held:` or `queued:`, or one that remains (rule 2) →
+      both stay. The user reads that this run is unfinished and that
+      `/skillead:milestone <name>` resumes it, with the name its facts hold;
+      nothing said when it is the milestone being started, by its name as
+      typed, its title or, except on GitLab, its number: the `<key>` that
+      ends the name of its report dir (rule 2).
+   3. The list of open PRs, every page, read once for the whole cleanup, has
+      one that targets either branch, a fork's included, or that comes from
+      either in this repository → both stay. The user reads its number and
+      what to do: it targets one → close it or point it at `<default>`, never
+      merge it there; it comes from one → merge it or close it.
+   4. Else `git fetch origin`, then, as a separate command for each branch
+      still there, `skillead branch delete <branch> <that PR's head sha>
+      origin/<default>`. Exit 0 → named to the user as deleted. Exit 2 → that
+      branch alone stays, named with the reason its stderr gives.
+
+   A command fails → what is not deleted stays, and one line says which
+   branch, why and what to do; the next start tries again. The `ls-remote`
+   itself fails → the line says that the cleanup was not done, why and what
+   to do, and names no branch. Such a failure never stops this start, is not
+   tried again by the cleanup and writes no `stopped:` line, whatever
+   § Branches, **Exit 1**, and `PLOMBIR.md`, **Refusal** and **No answer**,
+   say. The cleanup writes in no `state.md`: this rule and rule 3 still read
+   its lines.
 2. **Own state** — `<report-root>` = `<repo>-milestone-<key>`, beside the
    other report dirs. `<integration>` = the `integration:` line of
    `state.md`, whatever its name; none → the `branch:` line of rule 1, or
@@ -882,14 +918,17 @@ an ordinary run (§ Start) never reads them.
    - Else a new run. For each open PR of this repository, never of a fork,
      from an `issues/` or `agent/` branch to `<integration>`: `skillead
      branch delete <branch>`. Exit 0 → a former attempt, close the PR if it
-     is still open; exit 2 → leave both. The main PR is merged or closed
-     and no lot remains → the message on early merges (below), then `git fetch origin`, then
+     is still open; exit 2 → leave both. The main PR is merged or closed,
+     no lot remains and no other PR keeps the branches (**Otherwise**, below)
+     → the message on early merges (below), then `git fetch origin`, then
      `skillead branch delete <branch> <main PR's head sha> origin/<default>` for `<integration>` and for
      `<integration>-checked`; exit 2 → that branch stays. Then the rest of
      what § Closing step 4 deletes after a merge (worktree, gates model,
      lines) goes, and Step 0's **Branch names** judges rule 1's name before
      anything else. Otherwise (the main PR is open, there is none, a lot
-     remains, or the `git push:` of one of these
+     remains, the main PR is merged and another open PR, the former attempts
+     just closed left out, targets one of these two branches or comes from
+     one in this repository, or the `git push:` of one of these
      two deletions failed twice) → the branches still there, the worktree,
      `integration:` and `integrated:` stay, and the run goes on with them. Then
      `mode: run`, `queue:` = rule 1's list (empty without a list) minus the

@@ -235,6 +235,28 @@ class Branches(HookCase):
                 self.branch("error", "delete", run, "1" * 40, "origin/main")
                 self.assertEqual(self.heads(self.origin), before)
 
+    def test_a_kept_milestone_branch_says_why(self):
+        for name in (RUN, CHECKED):
+            self.fresh()
+            main_pr_head = self.commit(self.origin, self.base)
+            merged = self.commit(self.origin, self.base, main_pr_head)
+            self.put(self.origin, "main", self.commit(self.origin, merged))
+            git(self.repo, "fetch", "-q", "origin")
+
+            with self.subTest("a commit that nobody else has", name=name):
+                self.put(self.origin, name, self.commit(self.origin, main_pr_head))
+                self.refused(name, "delete", name, main_pr_head, "origin/main")
+                for told in (r"\bmain PR\b", r"origin/main|`main`|\bdefault branch\b", r"\b(merge|move)\b",
+                             r"\bdelete\b"):
+                    self.assertRegex(self.reason, rf"(?i){told}")
+                self.assertNotRegex(self.reason, r"(?i)\balready\b")
+            with self.subTest("beyond the main PR, all of it in the default branch", name=name):
+                self.put(self.origin, name, self.tip("main"))
+                self.refused(name, "delete", name, main_pr_head, "origin/main")
+                for told in (r"\bmain PR\b", r"\balready\b", r"origin/main|`main`|\bdefault branch\b", r"\bdelete\b"):
+                    self.assertRegex(self.reason, rf"(?i){told}")
+                self.assertNotRegex(self.reason, r"(?i)\bundelivered\b|\bneither\b")
+
     def test_a_persons_commit_on_the_main_pr_is_merged_before_the_next_push(self):
         certified = self.commit(self.repo, self.base)
         self.pushed(CHECKED, certified)
