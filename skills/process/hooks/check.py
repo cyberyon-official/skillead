@@ -329,8 +329,9 @@ def check_milestone(forge, project, name=""):
     print("queue: " + " ".join(queue))
     bare = "".join(c for c in unicodedata.normalize("NFD", title) if not unicodedata.combining(c))
     branch = "milestones/" + re.sub(r"[^A-Za-z0-9._-]+", "-", bare).strip("-")
-    # `-checked` marks the branch of a main PR.
-    if branch.lower().endswith("-checked") or L.git("check-ref-format", f"refs/heads/{branch}").returncode != 0:
+    # These suffixes mark the branch of a main PR.
+    if (branch.lower().endswith(L.DELIVERY_SUFFIXES)
+            or L.git("check-ref-format", f"refs/heads/{branch}").returncode != 0):
         branch = f"milestones/{unique}"
     print(f"branch: {branch}")
 

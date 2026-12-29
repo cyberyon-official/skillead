@@ -23,6 +23,7 @@ HOOKS_DIR = Path(__file__).resolve().parent
 SKILL_DIR = HOOKS_DIR.parent
 PLUGIN_ROOT = SKILL_DIR.parent.parent  # skills/process/hooks → plugin root
 PROFILE_NAME = "loop-issues.json"  # read from <repo>/.claude/
+DELIVERY_SUFFIXES = ("-delivery", "-checked")  # a main PR keeps the one it opened with
 
 
 class Refuse(Exception):

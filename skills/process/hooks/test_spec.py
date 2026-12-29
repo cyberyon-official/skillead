@@ -225,7 +225,7 @@ class MainPr(TextCase):
         fences = re.findall(r"(?ms)^ *```.*?^ *```", paragraph)
         draft = next((fence for fence in fences if "#<n>" in fence), "")
         steps = self.flat(paragraph.replace(draft, "") if draft else paragraph)
-        push = "skillead branch push <integration>-checked origin/<integration>"
+        push = "skillead branch push <delivery> origin/<integration>"
         before, _, after = steps.partition(push)
 
         with self.subTest("the PR is a draft, read back, before the push"):
@@ -255,7 +255,7 @@ class MainPr(TextCase):
         publish, others = self.publish_in_a_milestone()
         with self.subTest("publish alone writes the mark, then marks the PR ready"):
             self.assertNotIn(self.MARK, others)
-            self.assert_in_order(publish, r"skillead branch push <integration>-checked <certified sha>", self.MARK,
+            self.assert_in_order(publish, r"skillead branch push <delivery> <certified sha>", self.MARK,
                                  r"\bread (it |them )?back\b", r"\bready\b")
         with self.subTest("a refused push of publish is no main PR stop"):
             self.assertIn(self.STOP, publish)
@@ -278,6 +278,58 @@ class MainPr(TextCase):
             with self.subTest(name):
                 self.assertRegex(self.flat(text), rf"(?i)\bdraft\b[^.]*{first}|{first}[^.]*\bdraft\b")
                 self.assertRegex(self.flat(text), rf"(?i){checked}[^.]*{final}|{final}[^.]*{checked}")
+
+    def test_the_main_pr_keeps_one_delivery_branch(self):
+        rules = self.rules()
+        skill, shipper = (L.read_text(SKILL / name) for name in ("SKILL.md", "SHIPPER.md"))
+        found = re.search(r"(?ms)^ *\*\*Main PR\*\*.*", rules[2])
+        main_pr = self.flat(found[0] if found else "")
+        failed = r"(?i)\b(fail(s|ed|ure)?|cannot be read|no answer)\b"
+
+        with self.subTest("the main PR is looked for under both names"):
+            self.assertIn("<integration>-delivery", main_pr)
+            self.assertIn("<integration>-checked", main_pr)
+        with self.subTest("the last PR is that of the two lists together"):
+            self.assertRegex(main_pr, r"(?i)\b(most recent|latest|newest|last)\b[^.]{0,80}"
+                                      r"\b(two|both) (lists|names|requests)\b")
+        with self.subTest("the delivery branch is the head of the main PR found"):
+            self.assertRegex(main_pr, r"(?i)<delivery>[^.]{0,80}\b(head|comes? from)\b")
+        with self.subTest("a run without a main PR takes the new name"):
+            self.assertRegex(main_pr, r"(?i)\b(none|no main PR|without (one|a main PR))\b[^.]{0,60}"
+                                      r"<integration>-delivery")
+        with self.subTest("a failed request is never read as no main PR"):
+            self.assertRegex(main_pr, failed + r"[^.]{0,120}\b(never|not)\b[^.]{0,40}\b(none|no main PR)\b")
+        with self.subTest("a failed request leaves the main PR out of the merge, and says so"):
+            self.assertRegex(self.flat(rules[6]), failed + r".{0,200}(`origin/<default>` (alone|only)|"
+                                                           r"\b(only|alone)\b.{0,20}`origin/<default>`)")
+            self.assertIn("🐢 main PR", rules[6])
+        with self.subTest("a failed request is judged before anything is pushed"):
+            lead = self.flat(rules[7]).partition("**Unchecked main PR** — ")[2].partition("No lot remains")[0]
+            self.assertRegex(lead, failed)
+        with self.subTest("a start and the creation of the branch both judge the three names"):
+            self.assertEqual(self.flat(skill).count("<name> <name>-delivery <name>-checked"), 2)
+        with self.subTest("only the cleanup and rule 2 write a name in full"):
+            cleanup = re.search(r"(?ms)^ *\*\*Finished milestones\*\*.*", rules[1])
+            elsewhere = skill.replace(cleanup[0], "").replace(rules[2], "") + shipper
+            self.assertEqual(re.findall(r".*<integration>-(?:checked|delivery).*", elsewhere), [])
+        with self.subTest("the closing hands the branch to the shipper"):
+            closing = self.flat("\n".join(L.section(skill, "Closing")))
+            handed = closing.partition("1. ONE `skillead:loop-shipper` `close`")[2].partition("QA-READY")[0]
+            self.assertIn("<delivery>", handed)
+
+        entry = re.search(r"(?ms)^\*\*Delivery branch\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))
+        with self.subTest("the glossary ties the main PR to its branch"):
+            self.assertIn("**Main PR**", entry[1] if entry else "")
+            self.assertIn("`milestones/<name>-delivery`", entry[1] if entry else "")
+        bullet = re.search(r"(?ms)^- \*\*Branches\*\*:.*?(?=^- \*\*)", L.read_text(USER_PAGES / "run-a-milestone.md"))
+        branches = self.flat(bullet[0] if bullet else "")
+        for term, name, purpose in (("integration branch", "milestones/1.0.0", r"\b(receiv|merg|collect|gather)\w*"),
+                                    ("delivery branch", "milestones/1.0.0-delivery", r"\bmain PR\b")):
+            with self.subTest("the user page says what the branch is for", term=term):
+                self.assertIn(f"`{name}`", branches)
+                self.assertRegex(branches, rf"(?i)\b{term}\b.{{0,200}}{purpose}|{purpose}.{{0,200}}\b{term}\b")
+        with self.subTest("the user page corrects no name"):
+            self.assertNotIn("Despite its name", branches)
 
     def test_work_remains_until_it_is_merged_or_checked(self):
         rules = {number: self.flat(rule) for number, rule in self.rules().items()}
@@ -367,7 +419,9 @@ class MainPr(TextCase):
                             "the cleanup does not come before `skillead check milestone`")
             self.assertRegex(before + after, r"(?i)\bFinished milestones\b|\bcleanup\b")
         with self.subTest("what is still needed is judged before anything is deleted"):
-            self.assert_in_order(cleanup, r"git ls-remote --heads origin", r"<integration>-checked", r"\bunfinished\b",
+            both_names = (r"<integration>-delivery\b.{0,80}<integration>-checked\b|"
+                          r"<integration>-checked\b.{0,80}<integration>-delivery\b")
+            self.assert_in_order(cleanup, r"git ls-remote --heads origin", both_names, r"\bunfinished\b",
                                  r"\bopen PRs?\b", r"git fetch origin",
                                  r"skillead branch delete <branch> <[^>]*(head|sha)[^>]*> origin/<default>")
         for case, patterns in {

@@ -55,7 +55,7 @@ def push(name: str, commit: str = "HEAD") -> None:
             raise refusal(name, blocking, "on the forge")
     elif tip != sha:
         # There, a person's merge would read as the loop's.
-        allowed = not adds(tip, sha) if name.endswith("-checked") else is_the_loops(name, tip)
+        allowed = not adds(tip, sha) if name.endswith(L.DELIVERY_SUFFIXES) else is_the_loops(name, tip)
         if not allowed:
             raise refusal(name, name, "on the forge")
     if tip != sha:
