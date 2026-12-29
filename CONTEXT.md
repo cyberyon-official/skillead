@@ -69,7 +69,7 @@ The branch every lot of a run merges into: `milestones/<name>`, after the title 
 A group of issues the maintainer puts together on the forge, with a title and a number. Only `/skillead:milestone` starts a run, which takes the open issues of one milestone; a bug goes in a patch version's milestone. The loop never decides which issues it holds.
 
 **Main PR**:
-The one open PR of a milestone run to the default branch. It opens as a draft at the first merged issue and follows each merge. It is checked only when the final checks, the full gates and the QA of the closing, passed on its exact content: only then are its issues delivered, and its text closes them, or on Plombir names those the next start closes, and names those left out. Anything added later counts as unchecked, and the run makes it a draft again before it adds work. The user alone merges it, in an `automerge` project too.
+The one open PR of a milestone run to the default branch. It opens as a draft at the first merged issue and follows each merge. Like the run's other PRs, it joins the milestone, except on Plombir. It is checked only when the final checks, the full gates and the QA of the closing, passed on its exact content: only then are its issues delivered, and its text closes them, or on Plombir names those the next start closes, and names those left out. Anything added later counts as unchecked, and the run makes it a draft again before it adds work. The user alone merges it, in an `automerge` project too.
 
 **One-liner**:
 The single output line of a child agent (verdict + report path). A report copied verbatim elsewhere is a process failure.

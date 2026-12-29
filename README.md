@@ -154,6 +154,8 @@ older instance. What differs from GitHub and GitLab:
   project, whatever the milestone. It names those it could not close.
 - **`origin` has to be the project of the milestone.** The loop does not start
   from a clone whose `upstream` is another project.
+- **The PRs stay out of the milestone.** Plombir does not let the loop put a PR
+  in a milestone yet: only the issues are in it.
 - **What the token may not do stops the loop.** It tells you what the instance
   refused and what to do, and never tries another way.
 
@@ -292,6 +294,11 @@ under 15 lines, ask for it directly: it needs neither.
   start. At the end of the run, it stops instead if it cannot make the PR an
   unchecked draft again, or write its final text or mark it ready. The work is
   kept, and the same command tries again.
+- **The milestone shows the PRs**: on GitHub and GitLab, every PR the loop
+  opens joins the milestone, and one that already has a milestone keeps it.
+  GitHub counts PRs in the milestone's progress, so each issue counts about
+  twice there. If a PR cannot be added, the loop goes on and tells you which
+  one to add by hand.
 - **The default branch is red**: the loop tells you and goes on with its own
   issues. It does not repair the branch: put an issue for the fix in a patch
   milestone and run that one.
