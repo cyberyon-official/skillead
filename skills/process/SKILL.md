@@ -948,6 +948,35 @@ an ordinary run (§ Start) never reads them.
    <the lot's branch>` before it closes the PR: exit 0 → close it if it is
    still open; exit 2 → the branch and its PR stay.
 
+   **Milestone of the PRs** — on GitHub and GitLab only, you alone put each
+   PR of the run in its milestone:
+   - a lot's PR, `#closing…` included: once its `deliver` has returned
+     `DELIVERED`, or step 4 has confirmed its flagged draft, before the
+     merge queue;
+   - the main PR, when one is open: each time **Unchecked main PR** is due,
+     after it and whatever it did, even when no lot remains or the start then
+     stops for want of an issue; and once `close` or `publish` has returned.
+
+   Read the PR by its own route first: on GitHub an issue's number fails
+   there, so nothing is ever written on an issue. Its `milestone` is null →
+   set it. Not null → write nothing: a person chose it.
+   ```bash
+   # GitHub: read, then set (a PR's milestone goes through the issues route)
+   gh api repos/<project>/pulls/<pr>
+   gh api -X PATCH repos/<project>/issues/<pr> -F milestone=<key>
+   # GitLab: read, then set
+   glab api projects/<project>/merge_requests/<mr>
+   glab api -X PUT projects/<project>/merge_requests/<mr> -F milestone_id=<key>
+   ```
+   `<key>` is the end of the name of `<report-root>` (rule 2), never a new
+   list: it holds once the milestone is closed.
+
+   A request fails, or the answer's `milestone` is still null → one line
+   `🐢 main PR — <what failed>`, or `🐢 <the PR> — <what failed>` for a lot's,
+   also in `to-know-<loop>.md`: the PR, the cause, and to set the milestone by
+   hand on that PR. The run goes on. The main PR is tried again at its next
+   moment, a lot's PR is not.
+
    **Unchecked main PR** — you alone run this, the main PR read afresh:
    after each merge into `<integration>`, fix lots included, once the
    `integrated:` line is written and before the next head's task; at each
