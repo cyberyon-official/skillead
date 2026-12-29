@@ -642,12 +642,13 @@ class Plombir(HookCase):
 
     def test_a_start_closes_what_a_merged_main_pr_delivered(self):
         instance, closed_mark = self.instance, "<!-- skillead:closed -->"
-        for number in (1, 2, 3, 4, 5, 6, 7, 10):
+        for number in (1, 2, 3, 4, 5, 6, 7, 8, 10):
             self.issue(number)
         checked = self.main_pull(20, "Closes #1\ncloses #2\nCLOSES #7\nCloses #404\n\nLeft out: refs #3")
         self.main_pull(21, "Closes #4", head_sha="c" * 40)
         self.main_pull(22, "Closes #5", head_repo_id=77)
         self.main_pull(23, "Closes #6", base_branch="develop")
+        self.main_pull(25, "Closes #8", head_branch="milestones/1.1-delivery")
         before = {pull["number"]: pull["body"] for pull in instance.pulls}
 
         def start(want, *closed):
@@ -664,7 +665,7 @@ class Plombir(HookCase):
 
         instance.replies = {("PATCH", "issues/2"): refusal(403, "this token may not close it"),
                             ("PATCH", "issues/7"): (200, {}, {"number": 7, "state": "open"})}  # not confirmed
-        left = start("pass", 1)
+        left = start("pass", 1, 8)
         self.assertEqual(sorted(line[:18] for line in left), ["left to close: #2 ", "left to close: #7 "])
         for line in left:
             self.assertRegex(line, r"^left to close: #\d+ — \S")

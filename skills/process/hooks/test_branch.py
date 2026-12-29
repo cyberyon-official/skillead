@@ -258,18 +258,21 @@ class Branches(HookCase):
                 self.assertNotRegex(self.reason, r"(?i)\bundelivered\b|\bneither\b")
 
     def test_a_persons_commit_on_the_main_pr_is_merged_before_the_next_push(self):
-        certified = self.commit(self.repo, self.base)
-        self.pushed(CHECKED, certified)
-        certified_again = self.commit(self.repo, certified)
-        theirs = self.commit(self.origin, certified)
-        # Then the same commit, brought by a merge: it must not read as the merge queue's.
-        for added in (theirs, self.commit(self.origin, certified, theirs)):
-            self.put(self.origin, CHECKED, added)
-            self.refused(CHECKED, "push", CHECKED, certified_again)
+        for name in (f"{RUN}-delivery", CHECKED):
+            with self.subTest(name):
+                self.fresh()
+                certified = self.commit(self.repo, self.base)
+                self.pushed(name, certified)
+                certified_again = self.commit(self.repo, certified)
+                theirs = self.commit(self.origin, certified)
+                # Then the same commit, brought by a merge: it must not read as the merge queue's.
+                for added in (theirs, self.commit(self.origin, certified, theirs)):
+                    self.put(self.origin, name, added)
+                    self.refused(name, "push", name, certified_again)
 
-        git(self.repo, "fetch", "-q", "origin")
-        self.pushed(CHECKED, self.commit(self.repo, certified_again, added))
-        self.read(self.origin, "merge-base", "--is-ancestor", added, CHECKED)
+                git(self.repo, "fetch", "-q", "origin")
+                self.pushed(name, self.commit(self.repo, certified_again, added))
+                self.read(self.origin, "merge-base", "--is-ancestor", added, name)
 
     @unittest.skipUnless(HAS_SHELL, "needs a POSIX shell")
     def test_the_builders_recipe_leaves_every_local_branch_alone(self):

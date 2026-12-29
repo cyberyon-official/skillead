@@ -410,7 +410,8 @@ class CheckMilestone(HookCase):
                                 ("\u00c9t\u00e9 2027", "Ete-2027"), ("E\u0301te\u0301 2027", "Ete-2027"),
                                 ("a $(x) `y`; 'z'", "a-x-y-z"), ("v1\0beta\u200b2", "v1-beta-2"),
                                 ("\U0001f680\U0001f389", key), ("v1.lock", key), ("a..b", key),
-                                ("X-checked", key), ("X-Checked", key)):
+                                ("X-checked", key), ("X-Checked", key),
+                                ("X-delivery", key), ("X-Delivery", key)):
                 self.milestones, self.issues = [], []
                 self.issue(forge, 1, self.milestone(forge, 7, title))
                 self.assertEqual(self.check(forge, "7"), "pass", (forge, title, self.reason))

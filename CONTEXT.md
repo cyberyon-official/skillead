@@ -34,7 +34,7 @@ The `loop-reviewer` agent. Read-only, one spawn per review round; reports findin
 _Avoid_: corrector
 
 **Mechanic**:
-The `loop-mechanic` agent. Mechanical work inside a worktree, never a test: codegen, brakes, the merge-queue head's merge, the update of a **Milestone**'s branch.
+The `loop-mechanic` agent. Mechanical work inside a worktree, never a test: codegen, brakes, the merge-queue head's merge, the update of a **Milestone**'s **Integration branch**.
 
 **QA executor**:
 The `loop-qa` agent. Drives the real application at the closing, spawns the **Breakers**, and returns GO / GO-PROVISIONAL / NO-GO / ABORTED.
@@ -72,6 +72,9 @@ A numbered lane of the loop with its own worktree, database and QA ports; slot 1
 
 **Integration branch**:
 The branch every lot of a run merges into: `milestones/<name>`, after the title of its **Milestone**, or `loop/<UTC date>` for an **ordinary run**, one begun without a milestone. Only the closing MR reaches the default branch.
+
+**Delivery branch**:
+The branch the **Main PR** of a milestone run comes from: `milestones/<name>-delivery`. It follows the **Integration branch** and receives no issue's PR.
 
 **Milestone**:
 A group of issues the maintainer puts together on the forge, with a title and a number. Only `/skillead:milestone` starts a run, which takes the open issues of one milestone; a bug goes in a patch version's milestone. The loop never decides which issues it holds.
