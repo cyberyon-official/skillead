@@ -51,8 +51,10 @@ class ForgeCli:
                        "helper[bot]": {"writes": True, "bot": True}}  # not listed → an outsider
         self.ids = {name: 70 + k for k, name in enumerate([*self.people, "outsider"])}
 
-    def issue(self, n, body="", labels=(), opened=True):
-        self.issues[n] = {"body": f"{body}\n{TEMPLATE}", "labels": list(labels), "open": opened}
+    def issue(self, n, body="", labels=(), opened=True, author="ann", **more):
+        """A new issue; body None: the forge's `null`; more: other fields of its entry in the list."""
+        self.issues[n] = {"body": body if body is None else f"{body}\n{TEMPLATE}", "labels": list(labels),
+                          "open": opened, "author": author, "more": more}
 
     def comment(self, n, author, body, eyes=False, system=False):
         """The id and the URL of a new comment on issue n; author None: GitHub's `user: null`."""
@@ -103,6 +105,10 @@ class ForgeCli:
             name = next(name for name, number in self.ids.items() if str(number) == route[2])
             return "users", {"id": int(route[2]), "username": name, "bot": self.people.get(name, {}).get("bot", False)}
         if path.startswith(root):
+            if route == ["GET", "issues"]:
+                state = fields.get("state", "all" if gitlab else "open")
+                shown = [self.listed(n) for n in sorted(self.issues, reverse=True)]
+                return "issues", self.page([i for i in shown if state in ("all", i["state"])], fields)
             if gitlab and route[:2] == ["GET", "issues"] and len(route) == 3:
                 return f"issue {route[2]}", self.gitlab_issue(int(route[2]))
             if route[:2] == ["GET", "issues"] and route[3:] == ["notes" if gitlab else "comments"]:
@@ -130,6 +136,17 @@ class ForgeCli:
         issue = self.issues[n]
         return {"iid": n, "description": issue["body"], "state": "opened" if issue["open"] else "closed",
                 "labels": issue["labels"], "web_url": f"{ISSUE_URL['glab']}{n}"}
+
+    def listed(self, n):
+        """Issue n as an entry of the forge's list; its `id` is not its number."""
+        issue, author = self.issues[n], self.issues[n]["author"]
+        if self.forge == "glab":
+            return {**self.gitlab_issue(n), "id": 5000 + n, "author": {"id": self.ids[author], "username": author},
+                    **issue["more"]}
+        return {"id": 5000 + n, "number": n, "body": issue["body"], "state": "open" if issue["open"] else "closed",
+                "html_url": f"{ISSUE_URL['gh']}{n}",
+                "user": author and {"id": self.ids[author], "login": author, "type": self.kind(author)},
+                **issue["more"]}
 
     def reacted(self, route, gitlab):
         """The comment a reaction request names."""
@@ -373,6 +390,46 @@ class WaitingIssue(HookCase):
                             self.assertIn(reason, self.reason)
                         self.answers(cli, 1, "error")
                         self.assertIn(reason, self.reason)
+
+    def created(self, cli, want="pass"):
+        """The lines `check created` prints for request issue 7."""
+        got = self.call(check.main, ["created", cli.forge, PROJECT[cli.forge], "7"])
+        self.assertEqual(got, want, self.reason)
+        return self.out.splitlines()
+
+    def test_only_a_draft_published_by_a_writer_counts_as_created(self):
+        line = "<!-- skillead:draft 7/{} -->\n**Category:** bug".format
+        for forge in FORGES:
+            with self.project_on(forge) as cli:
+                cli.issue(3, "\n" + line("export-csv"), opened=False, author="loop-user")
+                for n in range(7, 108):  # the list shows the newest first: issue 3 is on its second page
+                    cli.issue(n)
+                cli.issue(110, "Copied:\n" + line("in-the-middle"))
+                cli.issue(111, "<!-- skillead:draft 70/other-request -->")
+                cli.issue(112, None)
+                cli.broken = {"members": OUTAGE}  # nobody to judge: the members are not read
+                cli.issues[3]["body"], kept = None, cli.issues[3]["body"]
+                self.assertEqual(self.created(cli), [])
+
+                cli.broken, cli.issues[3]["body"] = {}, kept
+                cli.issue(120, line("import-csv"))
+                strangers = ["reader", "outsider", "helper[bot]", *([None] if forge == "gh" else [])]
+                for n, author in enumerate(strangers, 121):
+                    cli.issue(n, line("export-csv"), author=author)
+                if forge == "gh":  # its list of issues holds the pull requests
+                    cli.issue(130, line("pull-request"), pull_request={"url": "https://api.github.com/x"})
+                self.assertEqual(sorted(self.created(cli)), [f"export-csv #3 {ISSUE_URL[forge]}3",
+                                                             f"import-csv #120 {ISSUE_URL[forge]}120"])
+
+    def test_an_unread_list_of_issues_is_never_an_empty_one(self):
+        for forge in FORGES:
+            with self.project_on(forge) as cli:
+                cli.issue(3, "<!-- skillead:draft 7/export-csv -->")
+                for kind in ("issues", "members"):
+                    with self.subTest(kind=kind):
+                        cli.broken = {kind: OUTAGE}
+                        self.assertEqual(self.created(cli, "error"), [])
+                        self.assertIn("HTTP 502", self.reason)
 
 
 if __name__ == "__main__":
