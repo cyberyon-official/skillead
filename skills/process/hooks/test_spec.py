@@ -354,6 +354,83 @@ class MainPr(TextCase):
             self.assertRegex(entry, r"\bjoins?\b[^.]*\bmilestone\b")
             self.assertRegex(entry, r"\bmilestone\b[^.]*\bPlombir\b|\bPlombir\b[^.]*\bmilestone\b")
 
+    def test_a_start_first_cleans_up_after_finished_milestones(self):
+        rules = self.rules()
+        found = re.search(r"(?ms)^ *\*\*Finished milestones\*\*.*?(?=\n\n *\*\*|\Z)", rules[1])
+        paragraph = found[0] if found else ""
+        cleanup = self.flat(paragraph)
+        before, _, after = rules[1].partition(paragraph) if paragraph else (rules[1], "", "")
+
+        with self.subTest("before the check that can stop the start"):
+            self.assertTrue(cleanup and "skillead check milestone" not in before or
+                            re.search(r"(?i)\bbefore\b.{0,60}`skillead check milestone", cleanup),
+                            "the cleanup does not come before `skillead check milestone`")
+            self.assertRegex(before + after, r"(?i)\bFinished milestones\b|\bcleanup\b")
+        with self.subTest("what is still needed is judged before anything is deleted"):
+            self.assert_in_order(cleanup, r"git ls-remote --heads origin", r"<integration>-checked", r"\bunfinished\b",
+                                 r"\bopen PRs?\b", r"git fetch origin",
+                                 r"skillead branch delete <branch> <[^>]*(head|sha)[^>]*> origin/<default>")
+        for case, patterns in {
+                "a branch already gone is passed over in silence": (
+                    r"\bstill (there|exists?|on the forge)\b", r"\bsilen(ce|t|tly)\b|\bnothing (is )?said\b|\bsays? nothing\b"),
+                "a main PR not merged: nothing deleted, nothing said": (
+                    r"\bnot merged\b.{0,150}\b(nothing|neither|silen\w+)\b",),
+                "an unfinished run: both stay, with the command that resumes it": (
+                    r"\bqueued:", r"\bremains?\b", r"\bunfinished\b.{0,200}/skillead:milestone <name",
+                    # The user has just typed that command.
+                    r"\bunfinished\b.{0,400}\b(typed|itself|another milestone|other than|being started|this start)\b|"
+                    r"\b(typed|itself|another milestone|other than|being started|this start)\b.{0,250}\bunfinished\b"),
+                "another open PR: both stay, and it is named": (
+                    r"\btargets?\b", r"\bcomes? from\b", r"\bthis repository\b|\bfork\b", r"\bnumber\b|#<\w+>"),
+                "a PR into one of the branches is never to be merged there": (
+                    r"\btargets?\b.{0,400}\bclose\b.{0,80}<default>|\btargets?\b.{0,400}<default>.{0,80}\bclose\b",),
+                "what is deleted is named": (r"\bexit 0\b.{0,100}\b(named?|names|says?|told|tells?)\b",),
+                "what holds other work stays, with its reason": (
+                    r"\bexit 2\b.{0,150}\b(stays?|kept)\b", r"\bexit 2\b.{0,200}\b(stderr|reason|message)\b"),
+                "a failure says which branch, why and what to do": (
+                    r"\bfail(s|ed|ure)?\b.{0,300}\bwhich branch\b.{0,40}\bwhy\b.{0,40}\bwhat to do\b",
+                    r"\bnext start\b"),
+                "an unread forge lists no branch": (
+                    r"\bls-remote\b.{0,250}\b(not done|did not (run|happen)|not cleaned)\b",),
+                "a failure never stops the start": (
+                    r"\b(never|not|nothing)\b.{0,60}\bstops?\b", r"§ Branches", r"PLOMBIR\.md")}.items():
+            for pattern in patterns:
+                with self.subTest(case, pattern=pattern):
+                    self.assertRegex(cleanup, rf"(?i){pattern}")
+        with self.subTest("PLOMBIR.md, Refusal, no longer says that one failure alone does not stop the run"):
+            self.assertNotRegex(self.flat(L.read_text(SKILL / "PLOMBIR.md")),
+                                r"Only an issue `left to close` by \*\*Start\*\* does not stop the run")
+        with self.subTest("a new run keeps the branches that another open PR uses"):
+            otherwise = re.search(r"\bOtherwise \((.*?)\) →", self.flat(rules[3]))
+            kept = otherwise[1] if otherwise else ""
+            self.assertRegex(kept, r"\b(another|other) open PRs?\b")
+            self.assertRegex(kept, r"\btargets?\b")
+            self.assertRegex(kept, r"\bcomes? from\b")
+            # The deletion's own case comes first: without this condition, it wins over "Otherwise".
+            self.assertRegex(self.flat(rules[3]),
+                             r"The main PR is merged or closed\b[^→]*\b(another|other)( open)? PRs?\b[^→]*→")
+
+    def test_the_user_page_says_when_a_milestones_branches_go(self):
+        page = L.read_text(USER_PAGES / "run-a-milestone.md")
+        found = re.search(r"(?ms)^- \*\*After the merge\*\*(.*?)(?=^- \*\*|^#|\Z)", page)
+        bullet = self.flat(found[1]) if found else ""
+        for case, patterns in {
+                "both go at the next start of any milestone, on the same machine": (
+                    r"\b(any|whichever|whatever the) milestone\b|\bwhichever\b", r"\bnext\b", r"\bdeletes?\b",
+                    r"\bboth\b|\btwo branches\b", r"\bsame (machine|computer)\b"),
+                "work not delivered": (r"\b(commit|work)\b.{0,200}\bdefault branch\b",),
+                "beyond the main PR, all of it delivered": (
+                    r"\bdefault branch\b.{0,60}\balready\b|\balready\b.{0,60}\bdefault branch\b",),
+                "an unfinished run": (r"\b(unfinished|not finished)\b", r"\b(command|/skillead:milestone)\b"),
+                "another open PR": (r"\b(another|other)\b.{0,20}\bPRs?\b.{0,60}\bopen\b|\b(another|other) open PRs?\b",
+                                    r"\bPRs?\b.{0,300}\bclose\b"),
+                "the forge refuses or does not answer": (
+                    r"\brefuses?\b", r"\b(not|no) answer\b", r"\b(tries|try) again\b"),
+                "the worktree stays": (r"\bworktree\b.{0,120}\b(stays?|yourself|by hand)\b",)}.items():
+            for pattern in patterns:
+                with self.subTest(case, pattern=pattern):
+                    self.assertRegex(bullet, rf"(?i){pattern}")
+
 
 class RequestIssue(TextCase):
     ISSUE = PLUGIN / "skills" / "issue" / "SKILL.md"

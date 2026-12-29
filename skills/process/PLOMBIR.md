@@ -86,7 +86,8 @@ the answer; none → `#<n>`.
   the instance refused twice (its stderr says so, not a local hook) → the
   branch stop of `SKILL.md`, `stopped: branch — <stderr>`, for the main PR
   too. The user reads what was refused and what to do. Never try another
-  way. Only an issue `left to close` by **Start** does not stop the run.
+  way. Two refusals do not stop the run: an issue `left to close` by
+  **Start**, and a deletion of the cleanup (`SKILL.md` § Milestone, rule 1).
 - **No answer** — the instance does not answer → `🐢 <stderr>`, the same call
   at the next wake-up. Look before a second `POST`: the first may have been
   done. Nothing is written as merged or closed without the `merged` or
