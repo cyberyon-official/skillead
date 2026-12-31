@@ -13,7 +13,7 @@ no other line: brakes and history go to `brakes.md`, findings to
 | Line | Written by | Read by |
 |---|---|---|
 | `mode: run` \| `mode: drain` \| `mode: pause-until <time>` | Step 0 (new run: `run`); a run resumed by SKILL.md § Start, case 2 (`drain`, also on « resume » and when a pause ends); the user's words (SKILL.md § Rules); the closing request, or step 1's refusal of the last named issue (`drain`) | `skillead state tick` |
-| `slot <s>: free` | Step 0, a slot's lot leaving, the end of the closing | you |
+| `slot <s>: free` | Step 0, a slot's lot leaving, the end of the closing | you; `skillead slot clear` (without this line, it deletes nothing) |
 | `slot <s>: #<n> <phase> <subagent_type> since <time>[ until <time>] — <report dir>` | `since`: every spawn; `until`: the notification that carries the phase's result (§ Phase times) | `skillead state tick` (budget 🐢, appended ` 🐢 <spent>/<budget> min`; a finished phase never ages); `tick` and `count` (the lot's `times.md`) |
 | `planned: <N> (+<k>)` | Step 0 (`+0`), each issue the loop creates (`+1`) | `skillead state count` |
 | `queue: #<n> #<m> …` | Step 1 (the run's scope), each issue the loop creates | Step 1 |

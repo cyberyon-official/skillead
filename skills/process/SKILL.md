@@ -408,16 +408,34 @@ pause ends by itself: past its time, the next tick passes and the
 lots resume at their phase (a run resumed by § Start, case 2: `mode: drain`
 first).
 
+**Each time a lot leaves its slot**, a task's lot included, whatever
+its outcome (the merge queue, a draft, a failure, a question, any
+`skip:`, the end of the closing), except when § Start, case 2 gives the
+slot to the next task in the same write, in this order:
+- a draft, a failure or a question: step 4's cleanup block, which starts
+  with `skillead slot qa-down`. A queued lot has no QA stack, and its
+  cleanup block still waits for the merge;
+- the lot's times read (step 6), then `slot <s>: free` written;
+- from the main repo, `skillead slot clear <state.md> <worktrees dir> <s>`
+  in the foreground (`timeout: 600000`). It deletes the slot's
+  `build_output` folders (the project's profile). The slot takes no lot
+  until this command has ended, even past the timeout; a killed one
+  runs again first. Each line it prints is one `🐢` line, whatever its
+  exit code, and the run goes on;
+- only then the disk check below, or another lot in that slot.
+
 **Before every spawn** that opens a new lot (the `contract` phase of
-a selected issue), also run `skillead slot
+a selected issue), also run the disk check, `skillead slot
 disk <threshold> <worktrees dir> <sweep command|-> <n of
-every lot in state.md>…`. It sweeps the test clones, then removes
-the `issue-<n>` worktrees idle 20 h (never a lot in flight, never one
+every lot in state.md>…` (`timeout: 600000`). It sweeps the test clones,
+then removes the `issue-<n>` worktrees idle 20 h (never a lot in flight, never one
 holding uncommitted work, branches kept), and exits 2 only when
-still under the threshold. Exit 2 → no spawn, `held: contract #<n> —
+still under the threshold. Exit 2 → `skillead slot clear` as above for
+each `slot <s>: free` line of `state.md`, then the disk check once more.
+Only this second exit 2 counts: no spawn, `held: contract #<n> —
 <its stderr>` in `state.md`. A held spawn is retried first, before
 any other, at the notification of the next lot that finishes (step
-6). Exit 2 with no lot in flight → the loop stops: `stopped: disk —
+6). Second exit 2 with no lot in flight → the loop stops: `stopped: disk —
 <stderr>` in `state.md`, `skillead loop_running stop`, CronDelete the
 watchdog, one line `🐢 disk — <stderr> — free disk space, then
 /skillead:milestone <name as typed>`. Phases of lots already in flight are never held.
@@ -663,10 +681,10 @@ run's branch no longer exists.
    psql "$admin" -Atc "select format('DROP DATABASE IF EXISTS %I;', datname) from pg_database
      where datname in ('$model', '<qa-database>') or datname ~ '^${model}_p[0-9]{10}_[0-9a-f]{12}\$'" | psql "$admin" -q
    ```
-   No target to prune: mbx prunes the managed targets itself. Every
-   drop is a plain `DROP DATABASE`, never `WITH (FORCE)`: a refusal
-   means another session still uses that database — leave it, one
-   `🐢` line naming it. A database the issue did not create stays the
+   The build output is not cleaned here: § The loop, « Each time a lot
+   leaves its slot ». Every drop is a plain `DROP DATABASE`, never
+   `WITH (FORCE)`: a refusal means another session still uses that
+   database — leave it, one `🐢` line naming it. A database the issue did not create stays the
    user's, a worktree too outside `skillead slot disk`'s prune. Close with
    `git worktree list` and the `pg_database` listing showing nothing
    of issue `<n>` left; what remains is named in the summary line.

@@ -101,7 +101,7 @@ Anything that slows a phase: a budget overrun (🐢, logged in `slowness.md`), a
 The repo's `.claude/skills/verify/SKILL.md`: gates, per-slot values, how to start, seed and probe the QA stack.
 
 **Profile**:
-The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes, and the model declared for a role, which may be below the role's **Tier**.
+The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, build output folders, toolchain notes, and the model declared for a role, which may be below the role's **Tier**.
 
 **Project type**:
 What `/skillead:setup` configures a new project for: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). A project of several kinds takes the first that applies, in that order. It is not a surface `qa` tests.

@@ -500,6 +500,29 @@ class MainPr(TextCase):
                     self.assertRegex(bullet, rf"(?i){pattern}")
 
 
+class SlotLeaving(TextCase):
+    def test_a_slot_is_cleared_each_time_a_lot_leaves_it(self):
+        section = "\n".join(L.section(L.read_text(SKILL / "SKILL.md"), "The loop"))
+        paragraphs = [self.flat(paragraph) for paragraph in section.split("\n\n")]
+        disk = next(text for text in paragraphs if "`skillead slot disk <threshold>" in text)
+        leaving = next((text for text in paragraphs[:paragraphs.index(disk)] if "skillead slot clear" in text), "")
+        with self.subTest("the QA stack stops, the slot is free, it is cleared, then only the disk is checked"):
+            self.assert_in_order(leaving, r"skillead slot qa-down\b", r"`slot <s>: free`",
+                                 r"`skillead slot clear <state\.md> <worktrees dir> <s>`",
+                                 r"\bdisk check\b|`skillead slot disk\b")
+        for outcome in (r"\bmerge queue\b", r"\bfail", r"\bquestion\b", r"\bclosing\b"):
+            with self.subTest("whatever the outcome", outcome=outcome):
+                self.assertRegex(leaving, outcome)
+        with self.subTest("no lot enters while the command runs"):
+            self.assertRegex(leaving, r"\bno lot\b[^.]{0,80}\buntil\b[^.]{0,80}\b(ended|ends)\b")
+        with self.subTest("a line of the command stops nothing"):
+            self.assertRegex(leaving, r"\brun (goes on|continues)\b")
+        with self.subTest("the disk check refuses for good only once the free slots are cleared"):
+            self.assert_in_order(disk, r"(?i)\bexits? 2\b", r"`skillead slot clear\b",
+                                 r"\b(once more|again|a second time)\b", r"`held: contract\b")
+            self.assertIn("`slot <s>: free`", disk)
+
+
 class RequestIssue(TextCase):
     ISSUE = PLUGIN / "skills" / "issue" / "SKILL.md"
     FORGES = r"<gh\|glab\|plombir>"
