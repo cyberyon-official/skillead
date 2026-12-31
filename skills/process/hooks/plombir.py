@@ -12,9 +12,8 @@
     A field: <key>=<text>, <key>=@<file or - for stdin>, <key>:=<json>.
     Writes only comments, reviews, milestones, labels, issues and pull
     requests that exist, and new pull requests.
-  plombir.py start <owner/name> <default branch>
-    Checks the instance's version, then closes the issues that the merged,
-    checked main PRs delivered.
+  plombir.py start
+    Checks that the loop can run on the instance's version.
   plombir.py merge <owner/name> <pull request> <full sha>
     Merges that head once its pipelines have passed and at least one job ran.
     Exit 2: this head cannot be merged. Exit 1: not now, or no answer.
@@ -49,12 +48,11 @@ GIVE_RIGHT = "Give the token's account that right, or do this step yourself, the
 CREATION = " Nothing was created.", " Look at the project's issues before retrying: this one may exist."
 CHANGE = " Nothing was changed.", " It may have been done: look before retrying."
 
-OLDEST = 0, 5, 1  # reactions, and a merge that names its commit
+OLDEST = 0, 5, 3  # a merge closes the issues its PR names
 WRITES = re.compile(r"POST (issues/[0-9]+/comments|pulls|pulls/[0-9]+/reviews|milestones|labels)"
                     r"|PATCH (issues|pulls)/[0-9]+")
 FIELD = re.compile(r"(\w+)(:?=)(.*)", re.DOTALL)
 NO_SUCH_ISSUE = "issue not found"  # never a bare 404: a hidden repository answers it too
-CLOSED_MARK = "<!-- skillead:closed -->"
 RED = "failed", "failure", "error", "canceled"
 WAITING = "manual", "waiting_approval"
 GROUP = itemgetter("commit_sha", "ref_name", "trigger_type")  # a retry stays in the group of its pipeline
@@ -236,37 +234,6 @@ def check_version():
     if tuple(map(int, version.groups())) < OLDEST:
         raise L.Fail(f"Plombir: the instance runs version {found}; {needed} or later is needed. "
                      "Nothing was started. Update the instance, then start again.")
-
-
-def close_issue(project, number):
-    """Whether the issue needs nothing more; prints what was done, or why not."""
-    path = f"{repository(project)}/issues/{number}"
-    try:
-        if ask("GET", path, read=lambda issue: issue["state"]) == "open":
-            if ask("PATCH", path, {"state": "closed"}, lambda issue: issue["state"]) != "closed":
-                raise L.Fail("the instance did not confirm it: close it yourself, or start again")
-            print(f"closed #{number}")
-    except (L.Fail, L.Refuse) as error:
-        if NO_SUCH_ISSUE not in str(error):
-            print(f"left to close: #{number} — {' '.join(str(error).split())}")
-            return False
-    return True
-
-
-def start(project, default_branch):
-    check_version()
-    for pull in get(f"{repository(project)}/pulls?state=merged&per_page=100"):
-        text = pull["body"] or ""
-        if (pull["head_repo_id"] is not None or pull["base_branch"] != default_branch
-                or not pull["head_branch"].endswith(L.DELIVERY_SUFFIXES) or CLOSED_MARK in text
-                or f"<!-- skillead:checked {pull['head_sha']} -->" not in text):
-            continue
-        numbers = dict.fromkeys(re.findall(r"(?i)\bcloses #([0-9]+)", text))
-        if all([close_issue(project, number) for number in numbers]):  # a list: each one is tried
-            try:
-                ask("PATCH", f"{repository(project)}/pulls/{pull['number']}", {"body": f"{text}\n{CLOSED_MARK}\n"})
-            except L.Refuse as error:
-                raise L.Fail(str(error))
 
 
 def latest(pipelines):
@@ -467,8 +434,8 @@ def main(arguments):
                 print(json.dumps(get(f"{repository(project)}/{path}"), ensure_ascii=False))
             case ["api", method, project, path, *fields]:
                 print(json.dumps(write(method, project, path, fields), ensure_ascii=False))
-            case ["start", project, default_branch]:
-                start(project, default_branch)
+            case ["start"]:
+                check_version()
             case ["merge", project, number, sha]:
                 merge(project, number, sha)
             case ["cancel", project, number]:

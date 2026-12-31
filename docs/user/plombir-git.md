@@ -24,16 +24,16 @@ put it in a repository. skillead reads one instance, and does not go
 through the proxy set in your environment. `setup` needs no token: the
 address is enough for it to recognise a project.
 
-`/skillead:milestone` needs Plombir v0.5.1 or later, and starts nothing on an
+`/skillead:milestone` needs Plombir v0.5.3 or later, and starts nothing on an
 older instance. What differs from GitHub and GitLab:
 
 - **CI has to be on.** The loop merges a PR only once its pipeline has passed.
   Without a pipeline, or while one waits for a person's approval, it waits and
   tells you. At least one job has to have run on the commit, else the loop does
   not merge and tells you what to do.
-- **Issues close at the next start.** Plombir closes none when you merge the
-  main PR: the loop does, the next time you type `/skillead:milestone` on the
-  project, whatever the milestone. It names those it could not close.
+- **A main PR merged on an older version closed no issue.** If the instance ran
+  a version older than v0.5.3 at that merge, close its issues before the next
+  `/skillead:milestone`, or the loop takes them as still to do.
 - **`origin` has to be the project of the milestone.** The loop does not start
   from a clone whose `upstream` is another project.
 - **The PRs stay out of the milestone.** Plombir does not let the loop put a PR
