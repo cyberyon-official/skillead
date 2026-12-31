@@ -80,7 +80,7 @@ The branch the **Main PR** of a milestone run comes from: `milestones/<name>-del
 A group of issues the maintainer puts together on the forge, with a title and a number. Only `/skillead:milestone` starts a run, which takes the open issues of one milestone; a bug goes in a patch version's milestone. The loop never decides which issues it holds.
 
 **Main PR**:
-The one open PR of a milestone run to the default branch. It opens as a draft at the first merged issue and follows each merge. Like the run's other PRs, it joins the milestone, except on Plombir. It is checked only when the final checks, the full gates and the QA of the closing, passed on its exact content: only then are its issues delivered, and its text closes them, or on Plombir names those the next start closes, and names those left out. Anything added later counts as unchecked, and the run makes it a draft again before it adds work. The user alone merges it, in an `automerge` project too.
+The one open PR of a milestone run to the default branch. It opens as a draft at the first merged issue and follows each merge. Like the run's other PRs, it joins the milestone. It is checked only when the final checks, the full gates and the QA of the closing, passed on its exact content: only then are its issues delivered, and its text closes them and names those left out. Anything added later counts as unchecked, and the run makes it a draft again before it adds work. The user alone merges it, in an `automerge` project too.
 
 **One-liner**:
 The single output line of a child agent (verdict + report path). A report copied verbatim elsewhere is a process failure.
@@ -101,7 +101,7 @@ Anything that slows a phase: a budget overrun (🐢, logged in `slowness.md`), a
 The repo's `.claude/skills/verify/SKILL.md`: gates, per-slot values, how to start, seed and probe the QA stack.
 
 **Profile**:
-The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, toolchain notes, and the model declared for a role, which may be below the role's **Tier**.
+The repo's `.claude/loop-issues.json`, read by the hooks: test and gate commands, frontend and generated paths, build output folders, toolchain notes, and the model declared for a role, which may be below the role's **Tier**.
 
 **Project type**:
 What `/skillead:setup` configures a new project for: `web` (interface in a browser), `app` (desktop, mobile or terminal interface) or `headless` (API, plain CLI, library, jobs). A project of several kinds takes the first that applies, in that order. It is not a surface `qa` tests.

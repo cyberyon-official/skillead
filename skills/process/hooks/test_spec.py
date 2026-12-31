@@ -218,6 +218,18 @@ class MainPr(TextCase):
         start = text.find(words)
         return "" if start < 0 else text[max(0, start - before):start + after]
 
+    def test_the_main_pr_closes_each_delivered_issue_and_no_other(self):
+        publish, _ = self.publish_in_a_milestone()
+        with self.subTest("each delivered issue has a section, with its own closing keyword"):
+            self.assertIn("one section per `integrated:` issue as above", publish)
+            self.assertRegex(self.flat(L.read_text(SKILL / "SHIPPER.md")),
+                             r"one section per lot \([^)]*`closes #<n>`\)")
+        with self.subTest("an issue whose lot says refs stays open"):
+            self.assertRegex(publish, r"`refs #<n>` in place of `closes #<n>` when that lot's own PR says `refs`")
+        with self.subTest("an issue left out stays open"):
+            self.assertRegex(publish, r"then `## Left out`, one `#<n> — <reason>` per `skip:` line, "
+                                      r"never with a closing keyword")
+
     def test_unchecked_work_enters_only_a_draft_that_closes_nothing(self):
         rules = self.rules()
         found = re.search(r"(?ms)^ *\*\*Unchecked main PR\*\*.*", rules[7])
@@ -382,29 +394,34 @@ class MainPr(TextCase):
                                    r"🐢 main PR — <what failed>[^.]*🐢 <the PR> — <what failed>")
             self.assertRegex(text, r"\bby hand\b")
             self.assertRegex(text, r"(?i)\brun (goes on|continues)\b")
-        with self.subTest("Plombir is left out"):
-            self.assertRegex(text, r"(?i)\bGitHub (and|or) GitLab only\b|\bonly on GitHub (and|or) GitLab\b|"
-                                   r"\b(never|not|nothing) on Plombir\b|\bon Plombir, (nothing|never|no)\b")
+        with self.subTest("Plombir is not left out"):
+            self.assertNotRegex(text, r"(?i)\bGitHub (and|or) GitLab only\b|\bonly on GitHub (and|or) GitLab\b")
+        with self.subTest("Plombir: its own commands and field"):
+            self.assertRegex(text, r"\bPlombir\b.{0,200}`PLOMBIR\.md`")
+            self.assertRegex(text, r"\bPlombir\b.{0,300}`milestone_id\b")
+        with self.subTest("Plombir: a refused milestone does not stop the run"):
+            self.assertRegex(text, r"\bfail[^.]*\bwhatever \*\*Refusal\*\* and \*\*No answer\*\*")
         with self.subTest("an issue keeps its milestone"):
             self.assertIn("never changes an issue's milestone", self.flat(rules[8]))
 
     def test_the_docs_say_which_prs_join_the_milestone(self):
         run = self.flat(L.read_text(USER_PAGES / "run-a-milestone.md"))
         with self.subTest("run-a-milestone.md: the PRs join the milestone"):
-            self.assertRegex(run, r"(?i)\bPRs?\b[^.]*\b(joins?|(is|are) (added|attached) to)\b[^.]*\bmilestone\b")
+            joins = re.search(r"(?i)[^.]*\bPRs?\b[^.]*\b(joins?|(is|are) (added|attached) to)\b[^.]*\bmilestone\b", run)
+            self.assertIsNotNone(joins)
+            self.assertNotRegex(joins[0], r"\bGitHub (and|or) GitLab\b")
         with self.subTest("run-a-milestone.md: GitHub counts them in its progress"):
             self.assertRegex(run, r"\bGitHub\b[^.]*\bcount(s|ed)?\b[^.]*\bprogress\b|"
                                   r"\bprogress\b[^.]*\bGitHub\b[^.]*\bcount(s|ed)?\b")
-        with self.subTest("plombir-git.md: Plombir does not allow it yet"):
+        with self.subTest("plombir-git.md: no bullet leaves the PRs out"):
             plombir = L.read_text(USER_PAGES / "plombir-git.md")
-            bullets = [self.flat(bullet) for bullet in re.split(r"(?m)^- ", plombir)]
-            self.assertTrue(any(re.search(r"\bPRs?\b", bullet) and re.search(r"\bmilestone\b", bullet) and
-                                re.search(r"\byet\b", bullet) for bullet in bullets),
-                            "no bullet says that a PR cannot join the milestone yet")
-        with self.subTest("CONTEXT.md: the main PR joins it, except on Plombir"):
+            for bullet in map(self.flat, re.split(r"(?m)^- ", plombir)):
+                self.assertNotRegex(bullet, r"\bout of the milestone\b")
+                self.assertNotRegex(bullet, r"\bPRs?\b.*\bmilestone\b.*\byet\b")
+        with self.subTest("CONTEXT.md: the main PR joins it on every forge"):
             entry = self.flat(L.read_text(PLUGIN / "CONTEXT.md").partition("\n**Main PR**:\n")[2].partition("\n**")[0])
             self.assertRegex(entry, r"\bjoins?\b[^.]*\bmilestone\b")
-            self.assertRegex(entry, r"\bmilestone\b[^.]*\bPlombir\b|\bPlombir\b[^.]*\bmilestone\b")
+            self.assertNotRegex(entry, r"\bexcept on Plombir\b")
 
     def test_a_start_first_cleans_up_after_finished_milestones(self):
         rules = self.rules()
@@ -451,9 +468,6 @@ class MainPr(TextCase):
             for pattern in patterns:
                 with self.subTest(case, pattern=pattern):
                     self.assertRegex(cleanup, rf"(?i){pattern}")
-        with self.subTest("PLOMBIR.md, Refusal, no longer says that one failure alone does not stop the run"):
-            self.assertNotRegex(self.flat(L.read_text(SKILL / "PLOMBIR.md")),
-                                r"Only an issue `left to close` by \*\*Start\*\* does not stop the run")
         with self.subTest("a new run keeps the branches that another open PR uses"):
             otherwise = re.search(r"\bOtherwise \((.*?)\) →", self.flat(rules[3]))
             kept = otherwise[1] if otherwise else ""
@@ -484,6 +498,29 @@ class MainPr(TextCase):
             for pattern in patterns:
                 with self.subTest(case, pattern=pattern):
                     self.assertRegex(bullet, rf"(?i){pattern}")
+
+
+class SlotLeaving(TextCase):
+    def test_a_slot_is_cleared_each_time_a_lot_leaves_it(self):
+        section = "\n".join(L.section(L.read_text(SKILL / "SKILL.md"), "The loop"))
+        paragraphs = [self.flat(paragraph) for paragraph in section.split("\n\n")]
+        disk = next(text for text in paragraphs if "`skillead slot disk <threshold>" in text)
+        leaving = next((text for text in paragraphs[:paragraphs.index(disk)] if "skillead slot clear" in text), "")
+        with self.subTest("the QA stack stops, the slot is free, it is cleared, then only the disk is checked"):
+            self.assert_in_order(leaving, r"skillead slot qa-down\b", r"`slot <s>: free`",
+                                 r"`skillead slot clear <state\.md> <worktrees dir> <s>`",
+                                 r"\bdisk check\b|`skillead slot disk\b")
+        for outcome in (r"\bmerge queue\b", r"\bfail", r"\bquestion\b", r"\bclosing\b"):
+            with self.subTest("whatever the outcome", outcome=outcome):
+                self.assertRegex(leaving, outcome)
+        with self.subTest("no lot enters while the command runs"):
+            self.assertRegex(leaving, r"\bno lot\b[^.]{0,80}\buntil\b[^.]{0,80}\b(ended|ends)\b")
+        with self.subTest("a line of the command stops nothing"):
+            self.assertRegex(leaving, r"\brun (goes on|continues)\b")
+        with self.subTest("the disk check refuses for good only once the free slots are cleared"):
+            self.assert_in_order(disk, r"(?i)\bexits? 2\b", r"`skillead slot clear\b",
+                                 r"\b(once more|again|a second time)\b", r"`held: contract\b")
+            self.assertIn("`slot <s>: free`", disk)
 
 
 class RequestIssue(TextCase):
@@ -819,6 +856,9 @@ class OnPlombir(unittest.TestCase):
         for verb in ("cancel", "passed"):
             with self.subTest("the table of commands has it", command=verb):
                 self.assertRegex(rules, rf"(?m)^\|[^|\n]*\|[^|\n]*`{verb} <project> ")
+        with self.subTest("the table of commands reads, then sets, the milestone of a PR"):
+            self.assertRegex(rules, r"(?m)^\|[^|\n]*\bmilestone\b[^|\n]*\|[^|\n]*`api GET <project> pulls/<n>`"
+                                    r"[^|\n]*`api PATCH <project> pulls/<n> 'milestone_id:=<key>'`")
 
         with self.subTest("SKILL.md hands the rules to every spawn"):
             step = skill[skill.index("## Step 0 "):]
@@ -835,7 +875,6 @@ class OnPlombir(unittest.TestCase):
         milestone = "\n".join(L.section(skill, "Milestone"))
         for name, text in (
                 ("§ Milestone, rule 1", re.search(r"(?ms)^1\. (.*?)^2\. ", milestone)[1]),
-                ("§ Milestone, rule 8", re.search(r"(?ms)^8\. (.*)", milestone)[1]),
                 ("step 4 (e)", re.search(r"(?ms)^ *\(e\) (.*?)\n\n", skill)[1]),
                 ("§ Rules", "\n".join(L.section(skill, "Rules")))):
             with self.subTest("SKILL.md points to the rules", place=name):
@@ -844,12 +883,13 @@ class OnPlombir(unittest.TestCase):
         job_ran = r"(?i)\bat least one (CI )?job\b[^.]*\br[au]n\b"
         for name, patterns in {
                 "Project": (r"`skillead plombir project`", r"`origin`", r"\bclone\b", r"\bhost\b", r"\blast two parts\b"),
-                "Start": (r"\bstart\b.{0,200}\b(before|then)\b.{0,60}\bcheck milestone\b", r"left to close",
-                          r"LOOP_INTEGRATED"),
+                "Start": (r"`skillead plombir start`.{0,200}\b(before|then)\b.{0,60}\bcheck milestone\b",),
                 "Pull requests": (r"`draft:=true`", r"action=comment"),
                 "Pipelines": (r"`manual`", r"`waiting_approval`", r"waiting for a person's approval", r"`deliver`",
                               r"`publish`", r"\bStep 0\b",
                               r"`pipelines/<id>`[^.]*`skipped`[^.]*\bno job ran\b[^.]*\bnever\b[^.]*\bpassed\b",
+                              r"`skipped` row\b(?=[^.]*\bno job ran\b)(?=[^.]*\bnever passed\b)"
+                              r"[^.]*\b(never|nor|not)( \w+){0,2} wait",
                               r"`canceled`.{0,120}`skillead plombir passed\b", r"`canceled`.{0,200}\bnever red\b",
                               r"\bstep 7\b.{0,200}\bpassed\b.{0,200}\bbefore any push\b",
                               r"(?i)\bexit 2\b.{0,120}`BLOCKED: main PR\b", r"(?i)\bexit 1\b.{0,120}`BLOCKED <deliver\.md>",
@@ -866,9 +906,9 @@ class OnPlombir(unittest.TestCase):
                           r"(?i)\bformer (commit|head)\b.{0,200}\bexit 1\b", r"`publish`",  # its own push, not read yet
                           r"`BLOCKED`[^.]*\bexit code\b|\bexit code\b[^.]*`BLOCKED`", job_ran),
                 "Refusal": (r"refused the token", r"stopped: branch", r"\bgit push\b", r"(?i)\bnever\b",
-                            r"(?i)\bthree refusals do not stop\b.*\*\*Duplicates\*\*"),
-                "No answer": (r"🐢", r"\bmerged\b", r"\bclosed\b"),
-                "End": (r"/skillead:milestone", r"\bclosed\b", r"\bnext\b", r"\blast message\b")}.items():
+                            r"(?i)\bthree refusals do not stop\b.*\*\*Duplicates\*\*",
+                            r"(?i)\bthree refusals do not stop\b.*\b(milestone of (a|the) PR|PR's milestone)\b"),
+                "No answer": (r"🐢", r"\bmerged\b")}.items():
             for pattern in patterns:
                 with self.subTest("PLOMBIR.md keeps its rule", rule=name, pattern=pattern):
                     self.assertRegex(self.rule(name), pattern)
@@ -884,24 +924,39 @@ class OnPlombir(unittest.TestCase):
             with self.subTest("SKILL.md waits for the kept pipeline", pattern=pattern):
                 self.assertRegex(waits[0] if waits else "", pattern)
 
-        glossary = re.search(r"(?ms)^\*\*Main PR\*\*:\n(.*?)(?=^\*\*|^## |\Z)", L.read_text(PLUGIN / "CONTEXT.md"))[1]
-        with self.subTest("CONTEXT.md says who closes the issues"):
-            self.assertRegex(glossary, r"\bPlombir\b[^.]*\bnext start\b|\bnext start\b[^.]*\bPlombir\b")
         page = L.read_text(USER_PAGES / "plombir-git.md")
+        with self.subTest("PLOMBIR.md has no rule on a closing after the run"):
+            self.assertEqual(self.rule("End"), "")
+        with self.subTest("the last message says nothing of a closing on Plombir"):
+            self.assertNotRegex(" ".join(re.search(r"(?ms)^8\. (.*)", milestone)[1].split()),
+                                r"`PLOMBIR\.md`, \*\*(End|Start)\*\*")
+        # Not « next start » alone: a start still retries a cleanup, and the user closes issues before it.
+        closed_by_a_start = (r"(?i)\bclosed? (at|by|on) the next start\b|\bnext start (closes|does)\b"
+                             r"|\bclosed the next time\b|\bthe loop does, the next time\b|\bleft to close\b")
+        for name, text in (("PLOMBIR.md", rules), ("SKILL.md", skill),
+                           ("CONTEXT.md", L.read_text(PLUGIN / "CONTEXT.md")), ("plombir-git.md", page)):
+            with self.subTest("no text says that a start closes issues", place=name):
+                self.assertNotRegex(" ".join(text.split()), closed_by_a_start)
         with self.subTest("plombir-git.md says the loop runs on Plombir"):
-            self.assertIn("v0.5.1", page)
+            self.assertIn("v0.5.3", page)
+            self.assertNotIn("0.5.1", page)
             self.assertNotRegex(" ".join(page.split()), r"does not support Plombir")
         with self.subTest("plombir-git.md says a merge needs a job that ran"):
             bullet = re.search(r"(?ms)^- \*\*CI has to be on\.\*\*(.*?)(?=^- \*\*|\Z)", page)
             self.assertRegex(" ".join(bullet[1].split()) if bullet else "", job_ran)
         bullets = [" ".join(found.split()) for found in re.findall(r"(?ms)^- \*\*.*?(?=^\S|\Z)", page)]
+        with self.subTest("plombir-git.md says what to do of a main PR merged on an older version"):
+            closes = next((found for found in bullets if re.search(r"(?i)\bclose its issues\b", found)), "")
+            self.assertRegex(closes, r"(?i)\bmain PR\b.*\bmerged\b.*\bolder\b.*"
+                                     r"\bclose its issues before the next\b.*\bstill to do\b")
         cancels = next((found for found in bullets if re.search(r"\bcancels\b.*\bpipeline", found)), "")
         for pattern in (r"\b[Oo]ne\b[^.]*\balways\b", r"\bmain PR\b.*\bretry\b", r"\bnever cancels a retry\b"):
             with self.subTest("plombir-git.md says which pipelines the loop cancels", pattern=pattern):
                 self.assertRegex(cancels, pattern)
-        with self.subTest("plombir-git.md says a refused cancellation does not stop the loop"):
-            token = next((found for found in bullets if "**What the token may not do" in found), "")
-            self.assertRegex(token, r"\b[Tt]wo exceptions\b.*\bcancel")
+        token = next((found for found in bullets if "**What the token may not do" in found), "")
+        for pattern in (r"\bcancel", r"(\bPR\b[^.]{0,60}\bmilestone\b|\bmilestone of a PR\b)"):
+            with self.subTest("plombir-git.md says which refusals do not stop the loop", pattern=pattern):
+                self.assertRegex(token, r"\b[Tt]hree exceptions\b.*" + pattern)
 
 
 class Readme(unittest.TestCase):

@@ -23,6 +23,7 @@ text. A text that starts with `@` would be read as a file: write it as JSON,
 | open a PR | `api POST <project> pulls title='<title>' head=<branch> base=<branch> draft:=true body=@<file>` |
 | rewrite a PR | `api PATCH <project> pulls/<n> title='<title>' body=@<file>` |
 | draft, ready, close a PR | `api PATCH <project> pulls/<n>` with `draft:=true`, `draft:=false` or `state=closed` |
+| read, then set the milestone of a PR | `api GET <project> pulls/<n>`, then `api PATCH <project> pulls/<n> 'milestone_id:=<key>'`; when and `<key>`: `SKILL.md`, **Milestone of the PRs** |
 | comment a PR | `api POST <project> pulls/<n>/reviews action=comment body=@<file>` |
 | merge a PR | `merge <project> <n> <full sha>`, see **Merge** |
 | read a pipeline | see **Pipelines** |
@@ -43,11 +44,8 @@ the answer; none → `#<n>`.
   the whole address, which can hold a token; why (the loop pushes to `origin`
   and opens its PRs on `<project>`); and what to do: start again from a clone
   whose `origin` is the project of the milestone, without another `upstream`.
-- **Start** — `skillead plombir start <project> <default>` runs before
-  `skillead check milestone`, every time. Exit 1 → its message to the user,
-  nothing starts. Its lines go to the user, on a start that then stops too,
-  and in the last message. An issue `left to close` is delivered: never in
-  `queue:`, and its number joins `LOOP_INTEGRATED`.
+- **Start** — `skillead plombir start` runs before `skillead check milestone`,
+  every time. Exit 1 → its message to the user, nothing starts.
 - **Pull requests** — always opened with `draft:=true`, a field: never a
   prefix of the title. A comment is a review with `action=comment`, never an
   approval. The main PR is found on `head_branch`, `base_branch` and a null
@@ -64,6 +62,8 @@ the answer; none → `#<n>`.
   the link, in `deliver.md` and to the user: never passed, never red.
   Before reporting a `success`, open `pipelines/<id>`: every job `skipped` →
   "no job ran" with the link, never passed.
+  A `skipped` row is finished → "no job ran" with the link, never passed,
+  never waited for.
   A `canceled` row is judged by `skillead plombir passed <project> <commit>`,
   never red from the row alone: the loop cancels its duplicates.
   In `publish` step 7, which `close` can run too, `passed` on the certified
@@ -112,14 +112,9 @@ the answer; none → `#<n>`.
   the instance refused twice (its stderr says so, not a local hook) → the
   branch stop of `SKILL.md`, `stopped: branch — <stderr>`, for the main PR
   too. The user reads what was refused and what to do. Never try another
-  way. Three refusals do not stop the run: an issue `left to close` by
-  **Start**, a deletion of the cleanup (`SKILL.md` § Milestone, rule 1), and
-  a cancellation refused in **Duplicates**.
+  way. Three refusals do not stop the run: a deletion of the cleanup
+  (`SKILL.md` § Milestone, rule 1), a cancellation refused in
+  **Duplicates**, and the milestone of a PR (rule 7).
 - **No answer** — the instance does not answer → `🐢 <stderr>`, the same call
   at the next wake-up. Look before a second `POST`: the first may have been
-  done. Nothing is written as merged or closed without the `merged` or
-  `closed` line of the command.
-- **End** — a merge into the default branch closes no issue here, whatever
-  `SKILL.md` says: the next start does. The last message adds: once you have
-  merged the main PR, its issues are closed the next time you type
-  `/skillead:milestone` on this project, whatever the milestone.
+  done. Nothing is written as merged without the `merged` line of the command.

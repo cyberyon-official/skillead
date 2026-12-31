@@ -24,29 +24,28 @@ put it in a repository. skillead reads one instance, and does not go
 through the proxy set in your environment. `setup` needs no token: the
 address is enough for it to recognise a project.
 
-`/skillead:milestone` needs Plombir v0.5.1 or later, and starts nothing on an
+`/skillead:milestone` needs Plombir v0.5.3 or later, and starts nothing on an
 older instance. What differs from GitHub and GitLab:
 
 - **CI has to be on.** The loop merges a PR only once its pipeline has passed.
   Without a pipeline, or while one waits for a person's approval, it waits and
   tells you. At least one job has to have run on the commit, else the loop does
   not merge and tells you what to do.
-- **Issues close at the next start.** Plombir closes none when you merge the
-  main PR: the loop does, the next time you type `/skillead:milestone` on the
-  project, whatever the milestone. It names those it could not close.
+- **A main PR merged on an older version closed no issue.** If the instance ran
+  a version older than v0.5.3 at that merge, close its issues before the next
+  `/skillead:milestone`, or the loop takes them as still to do.
 - **`origin` has to be the project of the milestone.** The loop does not start
   from a clone whose `upstream` is another project.
-- **The PRs stay out of the milestone.** Plombir does not let the loop put a PR
-  in a milestone yet: only the issues are in it.
 - **Duplicate pipelines are cancelled.** On the milestone's two branches, the
   loop cancels a waiting pipeline when another one, green, running or waiting,
   has the same files. One pipeline always remains for each content. If a
   protection rule then refuses the merge of the main PR, retry its cancelled
   pipeline on the instance: the loop never cancels a retry.
 - **What the token may not do stops the loop.** It tells you what the instance
-  refused and what to do, and never tries another way. Two exceptions, where
-  the run goes on: it may not delete the branches of a finished milestone, or
-  may not cancel a duplicate pipeline, which the loop then names.
+  refused and what to do, and never tries another way. Three exceptions,
+  where the run goes on: it may not delete the branches of a finished
+  milestone, may not cancel a duplicate pipeline, or may not put a PR in the
+  milestone. The loop then names the pipeline or the PR.
 
 `setup` adds a pipeline, `.plombir-git-ci.yml`, that runs the merge gate on
 every push:
