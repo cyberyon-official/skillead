@@ -1003,8 +1003,8 @@ an ordinary run (§ Start) never reads them.
    `PLOMBIR.md`, **Duplicates** runs after each merge, before **Unchecked
    main PR**, and again after its push.
 
-   **Milestone of the PRs** — on GitHub and GitLab only, you alone put each
-   PR of the run in its milestone:
+   **Milestone of the PRs** — you alone put each PR of the run in its
+   milestone:
    - a lot's PR, `#closing…` included: once its `deliver` has returned
      `DELIVERED`, or step 4 has confirmed its flagged draft, before the
      merge queue;
@@ -1025,6 +1025,10 @@ an ordinary run (§ Start) never reads them.
    ```
    `<key>` is the end of the name of `<report-root>` (rule 2), never a new
    list: it holds once the milestone is closed.
+
+   On Plombir, the commands are those of `PLOMBIR.md` and the field is
+   `milestone_id`. A failure there is handled as below, whatever **Refusal**
+   and **No answer** say.
 
    A request fails, or the answer's `milestone` is still null → one line
    `🐢 main PR — <what failed>`, or `🐢 <the PR> — <what failed>` for a lot's,
