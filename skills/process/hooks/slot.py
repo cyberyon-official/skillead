@@ -3,6 +3,7 @@
 
 Exit 1 = usage error, never a refusal. Every value comes from the launch pack.
   slot.py disk <threshold GB> <worktrees dir> <sweep command|-> [<n in flight>…]
+  slot.py clear <state.md> <worktrees dir> <s>
   slot.py env        PreToolUse Bash hook: sources <worktrees dir>/slot-<s>.env
   slot.py gate <schema signal regex> <recreate command> <gate command>
   slot.py qa-up <qa-stack.md> <log> <launch command> <port>…
@@ -22,13 +23,14 @@ import socket
 import subprocess
 import sys
 import time
-from pathlib import Path
+import unicodedata
+from pathlib import Path, PureWindowsPath
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib as L  # noqa: E402
 
-USAGE = "usage: slot.py disk|env|gate|qa-up|qa-probe|qa-down …"
+USAGE = "usage: slot.py disk|clear|env|gate|qa-up|qa-probe|qa-down …"
 WINDOWS = os.name == "nt"
 SLOT_PATH = re.compile(
     r"""[^\s"'=;]*-worktrees[\\/]((slot|issue)-[0-9]+|loop-[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z0-9]*(-[a-z0-9]+)*)""")
@@ -87,7 +89,108 @@ def disk(threshold, worktrees, sweep, live):
             (worktrees / f"issue-{n}.env").unlink(missing_ok=True)
     if not roomy():
         detail = f"; kept: {', '.join(kept)}" if kept else ""
-        raise L.Refuse(f"disk: {free_gb(worktrees)} GB free < {threshold} GB{detail}")
+        raise L.Refuse(f"disk: {free_gb(worktrees)} GB free < {threshold} GB{detail}{largest_ignored(worktrees)}")
+
+
+def largest_ignored(worktrees):
+    """The end of the disk refusal; empty when folders are declared or none is found."""
+    try:
+        if L.load_profile().get("build_output"):
+            return ""
+    except L.Fail:
+        return ""  # the disk refusal must stay an exit 2
+    sizes = []
+    for tree in worktrees.glob("slot-*"):
+        if not tree.is_dir():
+            continue
+        listing = L.sh("git ls-files -o -i --exclude-standard --directory -z | xargs -0 du -sk --", cwd=tree,
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        for kilobytes, folder in re.findall(r"^([0-9]+)\t(.+)/$", listing.stdout, re.MULTILINE):
+            sizes.append((int(kilobytes), f"{tree.name}/{folder}"))
+    if not sizes:
+        return ""
+    kilobytes, folder = max(sizes)
+    size = f"{kilobytes // 2 ** 20} GB" if kilobytes >= 2 ** 20 else f"{kilobytes // 2 ** 10} MB"
+    return (f"; largest ignored folder: {folder} ({size}) — if it is build output, "
+            f'declare it in "build_output" of .claude/{L.PROFILE_NAME}')
+
+
+# ---------------------------------------------------------------- build output
+
+def git_error(result) -> str:
+    return "Git failed: " + (result.stderr.strip().splitlines() or ["no reason given"])[0]
+
+
+def folded(path) -> str:
+    """The path as a disk that ignores case compares it; `/` ends it."""
+    return unicodedata.normalize("NFC", path).casefold() + "/"
+
+
+def clear(state, worktrees, slot):
+    """Deletes the declared build output folders of a free slot."""
+    if not re.fullmatch("[0-9]+", slot):
+        raise L.Fail(USAGE)
+    tree = Path(worktrees, f"slot-{slot}")
+    if not tree.is_dir():
+        return
+    declared = L.load_profile().get("build_output", [])
+    if not isinstance(declared, list) or not all(isinstance(path, str) for path in declared):
+        raise L.Refuse(f'"build_output" of .claude/{L.PROFILE_NAME} is not a list of folders: '
+                       'write it as ["target"]')
+    if not declared:
+        return
+    held = L.lines(state) if Path(state).is_file() else []
+    if [line for line in held if line.startswith(f"slot {slot}:")] != [f"slot {slot}: free"]:
+        raise L.Refuse(f"slot {slot} not cleared: a lot holds the slot, "
+                       f"or {state} does not say `slot {slot}: free`")
+    # Without its .git, a repository around it would answer.
+    prefix = L.git("rev-parse", "--show-prefix", cwd=tree)
+    if prefix.returncode or prefix.stdout.strip():
+        reason = (git_error(prefix) if prefix.returncode else
+                  "it is not a Git worktree of its own, create it again")
+        raise L.Refuse(f"{tree.name} not cleared: {reason}")
+    listed = L.git("ls-files", "-z", cwd=tree)
+    if listed.returncode:
+        raise L.Refuse(f"{tree.name} not cleared: {git_error(listed)}")
+    tracked = [folded(file) for file in listed.stdout.split("\0") if file]
+
+    refused = []
+    for path in declared:
+        name = Path(os.path.normpath(path)).as_posix()
+        folder = tree / name
+        if PureWindowsPath(path).anchor:
+            rule = "absolute path, write it relative to the worktree"
+        elif ".." in PureWindowsPath(path).parts:
+            rule = "it leaves the worktree, name a folder inside it"
+        elif not os.path.lexists(folder):
+            continue
+        elif Path(os.path.realpath(folder)) != Path(os.path.realpath(worktrees), tree.name, name):
+            rule = "it goes through a link or is not its exact name, name the real folder"
+        elif not folder.is_dir():
+            rule = "not a folder, name the folder that holds it"
+        # Git's own `icase` compares only ASCII letters.
+        elif name == "." or any(file.startswith(folded(name)) for file in tracked):
+            rule = "it holds files Git tracks, name a folder without any"
+        elif (ignored := L.git("check-ignore", "-q", "--", f"./{name}", cwd=tree)).returncode > 1:
+            rule = git_error(ignored)
+        elif ignored.returncode:
+            rule = "not ignored by Git, add it to .gitignore if it is build output"
+        else:
+            # Without core.longpaths, Git for Windows keeps paths over 260 characters.
+            # Never -X: for `cache/sub`, it deletes all of an ignored `cache`.
+            cleaned = L.git("-c", "core.longpaths=true", "--literal-pathspecs", "clean", "-ffdxq", "--", name,
+                            cwd=tree)
+            if not os.path.lexists(folder):
+                continue
+            if cleaned.returncode:
+                print(f"{tree.name}/{name} not deleted: {git_error(cleaned)} — "
+                      "the loop tries again when the next lot leaves the slot")
+                continue
+            rule = ("Git deleted nothing: check its spelling, upper and lower case included, "
+                    "and that no parent folder is a Git repository of its own")
+        refused.append(f'build_output "{path}" left in {tree.name}: {rule}')
+    if refused:
+        raise L.Refuse("\n".join(refused))
 
 
 # ---------------------------------------------------------------- env hook
@@ -230,6 +333,8 @@ def main(argv):
     mode, args = (argv[0] if argv else ""), argv[1:]
     if mode == "disk" and len(args) >= 3:
         disk(args[0], args[1], args[2], args[3:])
+    elif mode == "clear" and len(args) == 3:
+        clear(*args)
     elif mode == "env":
         env_hook()
     elif mode == "gate" and len(args) == 3:
