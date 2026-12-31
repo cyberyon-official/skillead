@@ -888,6 +888,8 @@ class OnPlombir(unittest.TestCase):
                 "Pipelines": (r"`manual`", r"`waiting_approval`", r"waiting for a person's approval", r"`deliver`",
                               r"`publish`", r"\bStep 0\b",
                               r"`pipelines/<id>`[^.]*`skipped`[^.]*\bno job ran\b[^.]*\bnever\b[^.]*\bpassed\b",
+                              r"`skipped` row\b(?=[^.]*\bno job ran\b)(?=[^.]*\bnever passed\b)"
+                              r"[^.]*\b(never|nor|not)( \w+){0,2} wait",
                               r"`canceled`.{0,120}`skillead plombir passed\b", r"`canceled`.{0,200}\bnever red\b",
                               r"\bstep 7\b.{0,200}\bpassed\b.{0,200}\bbefore any push\b",
                               r"(?i)\bexit 2\b.{0,120}`BLOCKED: main PR\b", r"(?i)\bexit 1\b.{0,120}`BLOCKED <deliver\.md>",
