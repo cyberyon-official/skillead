@@ -189,7 +189,7 @@ class FakePlombir(socketserver.ThreadingTCPServer):
         self.address = f"http://127.0.0.1:{self.server_address[1]}"
         self.external_url = ""
         self.page_size = 1  # of issues, pulls and pipelines, whatever `per_page` asks
-        self.health = (200, {}, {"status": "ok", "version": "0.5.1"})
+        self.health = (200, {}, {"status": "ok", "version": "0.5.3"})
         self.repository = {"id": 1, "name": "p", "owner_id": 50, "default_branch": "trunk"}
         self.labels = [{"name": "bug"}, {"name": "ready-for-agent"}]
         self.issues, self.pulls, self.pipelines, self.milestones = [], [], [], []
@@ -837,18 +837,17 @@ class Plombir(HookCase):
                         self.assertIn(f"commit {sha} has not passed", self.reason)
                         self.assertRegex(self.reason, words)
 
-    def main_pull(self, number, text, **more):
+    def main_pull(self, number, text):
         """A merged main PR whose text names its own head as checked."""
         sha = f"{number:040x}"
-        return self.pull(number, **{
-            "state": "merged", "head_branch": "milestones/1.0-checked", "base_branch": "main",
-            "body": f"Vérifié.\n\n{text}\n\n<!-- skillead:checked {sha} -->\n", **more})
+        return self.pull(number, state="merged", head_branch="milestones/1.0-checked", base_branch="main",
+                         body=f"Vérifié.\n\n{text}\n\n<!-- skillead:checked {sha} -->\n")
 
     def test_an_old_or_unreadable_instance_starts_nothing(self):
-        for name, health, want in [("0.5.0", (200, {}, {"version": "0.5.0"}), "error"),
-                                   ("0.5.1", (200, {}, {"version": "0.5.1"}), "pass"),
+        for name, health, want in [("0.5.1", (200, {}, {"version": "0.5.1"}), "error"),
+                                   ("0.5.3", (200, {}, {"version": "0.5.3"}), "pass"),
                                    ("0.10.0", (200, {}, {"version": "0.10.0"}), "pass"),
-                                   ("0.5.1 unhealthy", (503, {}, {"version": "0.5.1"}), "pass"),
+                                   ("0.5.3 unhealthy", (503, {}, {"version": "0.5.3"}), "pass"),
                                    ("missing", (200, {}, {"status": "ok"}), "error"),
                                    ("dev", (200, {}, {"version": "dev"}), "error"),
                                    ("no answer", CUT, "error")]:
@@ -857,62 +856,20 @@ class Plombir(HookCase):
                 instance.health = health
                 self.issue(1)
                 self.main_pull(20, "Closes #1")
-                self.expect(want, PLOMBIR, args=["start", "g/p", "main"])
-                self.assertEqual(instance.issues[0]["state"], "closed" if want == "pass" else "open")
+                self.expect(want, PLOMBIR, args=["start"])
+                self.assertEqual(instance.writes(), [])
                 if want == "error":
-                    self.assertEqual(instance.writes(), [])
-                    self.assertIn("0.5.1", self.reason)
-                    self.assertIn("0.5.0" if name == "0.5.0" else "cannot be read", self.reason)
+                    self.assertIn("0.5.3", self.reason)
+                    self.assertIn("0.5.1" if name == "0.5.1" else "cannot be read", self.reason)
 
-    def test_a_start_closes_what_a_merged_main_pr_delivered(self):
-        instance, closed_mark = self.instance, "<!-- skillead:closed -->"
-        for number in (1, 2, 3, 4, 5, 6, 7, 8, 10):
-            self.issue(number)
-        checked = self.main_pull(20, "Closes #1\ncloses #2\nCLOSES #7\nCloses #404\n\nLeft out: refs #3")
-        self.main_pull(21, "Closes #4", head_sha="c" * 40)
-        self.main_pull(22, "Closes #5", head_repo_id=77)
-        self.main_pull(23, "Closes #6", base_branch="develop")
-        self.main_pull(25, "Closes #8", head_branch="milestones/1.1-delivery")
-        before = {pull["number"]: pull["body"] for pull in instance.pulls}
-
-        def start(want, *closed):
-            """Runs `start`; the lines it prints on the issues, `closed` being all those it closed."""
-            instance.requests.clear()
-            self.expect(want, PLOMBIR, args=["start", "g/p", "main"])
-            lines = self.out.splitlines()
-            self.assertCountEqual([line for line in lines if line.startswith("closed")], [f"closed #{n}" for n in closed])
-            for number in (3, 4, 5, 6):
-                self.assertEqual(instance.found("issues", str(number))["state"], "open", number)
-            for number in (21, 22, 23):
-                self.assertEqual(instance.found("pulls", str(number))["body"], before[number])
-            return [line for line in lines if line.startswith("left to close")]
-
-        instance.replies = {("PATCH", "issues/2"): refusal(403, "this token may not close it"),
-                            ("PATCH", "issues/7"): (200, {}, {"number": 7, "state": "open"})}  # not confirmed
-        left = start("pass", 1, 8)
-        self.assertEqual(sorted(line[:18] for line in left), ["left to close: #2 ", "left to close: #7 "])
-        for line in left:
-            self.assertRegex(line, r"^left to close: #\d+ — \S")
-        self.assertIn("this token may not close it", "".join(left))
-        self.assertEqual(checked["body"], before[20])
-
-        instance.replies = {}
-        self.assertEqual(start("pass", 2, 7), [])
-        self.assertTrue(checked["body"].startswith(before[20]), checked["body"])
-        self.assertEqual(checked["body"][len(before[20]):].strip(), closed_mark)
-
-        marked = checked["body"]
-        instance.found("issues", "1")["state"] = "open"  # the user reopens it
-        self.assertEqual(start("pass"), [])
-        self.assertEqual(instance.writes(), [])
-        self.assertEqual((instance.found("issues", "1")["state"], checked["body"]), ("open", marked))
-
-        refused = self.main_pull(24, "Closes #10")
-        text = refused["body"]
-        instance.replies = {("PATCH", "pulls/24"): refusal(403, "this token may not edit it")}
-        self.assertEqual(start("error", 10), [])
-        self.assertIn("this token may not edit it", self.reason)
-        self.assertEqual((instance.found("issues", "10")["state"], refused["body"]), ("closed", text))
+    def test_an_issue_reopened_after_the_merge_stays_open_and_is_queued(self):
+        self.instance.milestones = [{"id": 4, "title": "1.0", "state": "open"}]
+        self.issue(1, milestone=4)
+        self.main_pull(20, "Closes #1")
+        self.expect("pass", PLOMBIR, args=["start"])
+        self.assertEqual(self.instance.writes(), [])
+        self.expect("pass", CHECK, args=["milestone", "plombir", "g/p", "1.0"])
+        self.assertIn("queue: #1", self.out.splitlines())
 
     def test_a_question_waits_for_a_person_who_can_write(self):
         people = {name: (number, name) for number, name in enumerate(
@@ -1043,7 +1000,6 @@ class Plombir(HookCase):
         self.pipeline(merge[-1], "success")
         commands = {"read": (PLOMBIR, ["api", "GET", "g/p", "pulls"]),
                     "comment": (PLOMBIR, ["api", "POST", "g/p", "issues/3/comments", "body=x"]),
-                    "start": (PLOMBIR, ["start", "g/p", "main"]),
                     "merge": (PLOMBIR, merge),
                     "create": (PLOMBIR, ["create", "g/p", draft, "--milestone", "4", "bug"]),
                     "issue": (CHECK, ["issue", "plombir", "g/p", "3"]),
@@ -1090,7 +1046,7 @@ class Plombir(HookCase):
         self.instance.server_close()
         for name in commands:
             with self.subTest("stopped instance", name=name):
-                failure(name, "cannot be read" if name == "start" else "no usable answer")
+                failure(name, "no usable answer")
 
 
 if __name__ == "__main__":

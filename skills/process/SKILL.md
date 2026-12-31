@@ -1106,8 +1106,7 @@ an ordinary run (§ Start) never reads them.
    gives the main PR, when there is one, `#<n> — <reason>` for each
    issue left out, the issues merged unchecked, never as delivered, with
    those still open on the forge named for the user to close, and the 🐢
-   lines of the main PR. On Plombir, it adds what `PLOMBIR.md`, **End** and
-   **Start**, says of the closings.
+   lines of the main PR.
 
 ## Closing
 

@@ -43,11 +43,8 @@ the answer; none → `#<n>`.
   the whole address, which can hold a token; why (the loop pushes to `origin`
   and opens its PRs on `<project>`); and what to do: start again from a clone
   whose `origin` is the project of the milestone, without another `upstream`.
-- **Start** — `skillead plombir start <project> <default>` runs before
-  `skillead check milestone`, every time. Exit 1 → its message to the user,
-  nothing starts. Its lines go to the user, on a start that then stops too,
-  and in the last message. An issue `left to close` is delivered: never in
-  `queue:`, and its number joins `LOOP_INTEGRATED`.
+- **Start** — `skillead plombir start` runs before `skillead check milestone`,
+  every time. Exit 1 → its message to the user, nothing starts.
 - **Pull requests** — always opened with `draft:=true`, a field: never a
   prefix of the title. A comment is a review with `action=comment`, never an
   approval. The main PR is found on `head_branch`, `base_branch` and a null
@@ -112,14 +109,9 @@ the answer; none → `#<n>`.
   the instance refused twice (its stderr says so, not a local hook) → the
   branch stop of `SKILL.md`, `stopped: branch — <stderr>`, for the main PR
   too. The user reads what was refused and what to do. Never try another
-  way. Three refusals do not stop the run: an issue `left to close` by
-  **Start**, a deletion of the cleanup (`SKILL.md` § Milestone, rule 1), and
-  a cancellation refused in **Duplicates**.
+  way. Two refusals do not stop the run: a deletion of the cleanup
+  (`SKILL.md` § Milestone, rule 1), and a cancellation refused in
+  **Duplicates**.
 - **No answer** — the instance does not answer → `🐢 <stderr>`, the same call
   at the next wake-up. Look before a second `POST`: the first may have been
-  done. Nothing is written as merged or closed without the `merged` or
-  `closed` line of the command.
-- **End** — a merge into the default branch closes no issue here, whatever
-  `SKILL.md` says: the next start does. The last message adds: once you have
-  merged the main PR, its issues are closed the next time you type
-  `/skillead:milestone` on this project, whatever the milestone.
+  done. Nothing is written as merged without the `merged` line of the command.
