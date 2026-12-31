@@ -394,29 +394,34 @@ class MainPr(TextCase):
                                    r"🐢 main PR — <what failed>[^.]*🐢 <the PR> — <what failed>")
             self.assertRegex(text, r"\bby hand\b")
             self.assertRegex(text, r"(?i)\brun (goes on|continues)\b")
-        with self.subTest("Plombir is left out"):
-            self.assertRegex(text, r"(?i)\bGitHub (and|or) GitLab only\b|\bonly on GitHub (and|or) GitLab\b|"
-                                   r"\b(never|not|nothing) on Plombir\b|\bon Plombir, (nothing|never|no)\b")
+        with self.subTest("Plombir is not left out"):
+            self.assertNotRegex(text, r"(?i)\bGitHub (and|or) GitLab only\b|\bonly on GitHub (and|or) GitLab\b")
+        with self.subTest("Plombir: its own commands and field"):
+            self.assertRegex(text, r"\bPlombir\b.{0,200}`PLOMBIR\.md`")
+            self.assertRegex(text, r"\bPlombir\b.{0,300}`milestone_id\b")
+        with self.subTest("Plombir: a refused milestone does not stop the run"):
+            self.assertRegex(text, r"\bfail[^.]*\bwhatever \*\*Refusal\*\* and \*\*No answer\*\*")
         with self.subTest("an issue keeps its milestone"):
             self.assertIn("never changes an issue's milestone", self.flat(rules[8]))
 
     def test_the_docs_say_which_prs_join_the_milestone(self):
         run = self.flat(L.read_text(USER_PAGES / "run-a-milestone.md"))
         with self.subTest("run-a-milestone.md: the PRs join the milestone"):
-            self.assertRegex(run, r"(?i)\bPRs?\b[^.]*\b(joins?|(is|are) (added|attached) to)\b[^.]*\bmilestone\b")
+            joins = re.search(r"(?i)[^.]*\bPRs?\b[^.]*\b(joins?|(is|are) (added|attached) to)\b[^.]*\bmilestone\b", run)
+            self.assertIsNotNone(joins)
+            self.assertNotRegex(joins[0], r"\bGitHub (and|or) GitLab\b")
         with self.subTest("run-a-milestone.md: GitHub counts them in its progress"):
             self.assertRegex(run, r"\bGitHub\b[^.]*\bcount(s|ed)?\b[^.]*\bprogress\b|"
                                   r"\bprogress\b[^.]*\bGitHub\b[^.]*\bcount(s|ed)?\b")
-        with self.subTest("plombir-git.md: Plombir does not allow it yet"):
+        with self.subTest("plombir-git.md: no bullet leaves the PRs out"):
             plombir = L.read_text(USER_PAGES / "plombir-git.md")
-            bullets = [self.flat(bullet) for bullet in re.split(r"(?m)^- ", plombir)]
-            self.assertTrue(any(re.search(r"\bPRs?\b", bullet) and re.search(r"\bmilestone\b", bullet) and
-                                re.search(r"\byet\b", bullet) for bullet in bullets),
-                            "no bullet says that a PR cannot join the milestone yet")
-        with self.subTest("CONTEXT.md: the main PR joins it, except on Plombir"):
+            for bullet in map(self.flat, re.split(r"(?m)^- ", plombir)):
+                self.assertNotRegex(bullet, r"\bout of the milestone\b")
+                self.assertNotRegex(bullet, r"\bPRs?\b.*\bmilestone\b.*\byet\b")
+        with self.subTest("CONTEXT.md: the main PR joins it on every forge"):
             entry = self.flat(L.read_text(PLUGIN / "CONTEXT.md").partition("\n**Main PR**:\n")[2].partition("\n**")[0])
             self.assertRegex(entry, r"\bjoins?\b[^.]*\bmilestone\b")
-            self.assertRegex(entry, r"\bmilestone\b[^.]*\bPlombir\b|\bPlombir\b[^.]*\bmilestone\b")
+            self.assertNotRegex(entry, r"\bexcept on Plombir\b")
 
     def test_a_start_first_cleans_up_after_finished_milestones(self):
         rules = self.rules()
@@ -828,6 +833,9 @@ class OnPlombir(unittest.TestCase):
         for verb in ("cancel", "passed"):
             with self.subTest("the table of commands has it", command=verb):
                 self.assertRegex(rules, rf"(?m)^\|[^|\n]*\|[^|\n]*`{verb} <project> ")
+        with self.subTest("the table of commands reads, then sets, the milestone of a PR"):
+            self.assertRegex(rules, r"(?m)^\|[^|\n]*\bmilestone\b[^|\n]*\|[^|\n]*`api GET <project> pulls/<n>`"
+                                    r"[^|\n]*`api PATCH <project> pulls/<n> 'milestone_id:=<key>'`")
 
         with self.subTest("SKILL.md hands the rules to every spawn"):
             step = skill[skill.index("## Step 0 "):]
@@ -873,7 +881,8 @@ class OnPlombir(unittest.TestCase):
                           r"(?i)\bformer (commit|head)\b.{0,200}\bexit 1\b", r"`publish`",  # its own push, not read yet
                           r"`BLOCKED`[^.]*\bexit code\b|\bexit code\b[^.]*`BLOCKED`", job_ran),
                 "Refusal": (r"refused the token", r"stopped: branch", r"\bgit push\b", r"(?i)\bnever\b",
-                            r"(?i)\btwo refusals do not stop\b.*\*\*Duplicates\*\*"),
+                            r"(?i)\bthree refusals do not stop\b.*\*\*Duplicates\*\*",
+                            r"(?i)\bthree refusals do not stop\b.*\b(milestone of (a|the) PR|PR's milestone)\b"),
                 "No answer": (r"🐢", r"\bmerged\b")}.items():
             for pattern in patterns:
                 with self.subTest("PLOMBIR.md keeps its rule", rule=name, pattern=pattern):
@@ -919,9 +928,10 @@ class OnPlombir(unittest.TestCase):
         for pattern in (r"\b[Oo]ne\b[^.]*\balways\b", r"\bmain PR\b.*\bretry\b", r"\bnever cancels a retry\b"):
             with self.subTest("plombir-git.md says which pipelines the loop cancels", pattern=pattern):
                 self.assertRegex(cancels, pattern)
-        with self.subTest("plombir-git.md says a refused cancellation does not stop the loop"):
-            token = next((found for found in bullets if "**What the token may not do" in found), "")
-            self.assertRegex(token, r"\b[Tt]wo exceptions\b.*\bcancel")
+        token = next((found for found in bullets if "**What the token may not do" in found), "")
+        for pattern in (r"\bcancel", r"(\bPR\b[^.]{0,60}\bmilestone\b|\bmilestone of a PR\b)"):
+            with self.subTest("plombir-git.md says which refusals do not stop the loop", pattern=pattern):
+                self.assertRegex(token, r"\b[Tt]hree exceptions\b.*" + pattern)
 
 
 class Readme(unittest.TestCase):

@@ -23,6 +23,7 @@ text. A text that starts with `@` would be read as a file: write it as JSON,
 | open a PR | `api POST <project> pulls title='<title>' head=<branch> base=<branch> draft:=true body=@<file>` |
 | rewrite a PR | `api PATCH <project> pulls/<n> title='<title>' body=@<file>` |
 | draft, ready, close a PR | `api PATCH <project> pulls/<n>` with `draft:=true`, `draft:=false` or `state=closed` |
+| read, then set the milestone of a PR | `api GET <project> pulls/<n>`, then `api PATCH <project> pulls/<n> 'milestone_id:=<key>'`; when and `<key>`: `SKILL.md`, **Milestone of the PRs** |
 | comment a PR | `api POST <project> pulls/<n>/reviews action=comment body=@<file>` |
 | merge a PR | `merge <project> <n> <full sha>`, see **Merge** |
 | read a pipeline | see **Pipelines** |
@@ -109,9 +110,9 @@ the answer; none → `#<n>`.
   the instance refused twice (its stderr says so, not a local hook) → the
   branch stop of `SKILL.md`, `stopped: branch — <stderr>`, for the main PR
   too. The user reads what was refused and what to do. Never try another
-  way. Two refusals do not stop the run: a deletion of the cleanup
-  (`SKILL.md` § Milestone, rule 1), and a cancellation refused in
-  **Duplicates**.
+  way. Three refusals do not stop the run: a deletion of the cleanup
+  (`SKILL.md` § Milestone, rule 1), a cancellation refused in
+  **Duplicates**, and the milestone of a PR (rule 7).
 - **No answer** — the instance does not answer → `🐢 <stderr>`, the same call
   at the next wake-up. Look before a second `POST`: the first may have been
   done. Nothing is written as merged without the `merged` line of the command.
