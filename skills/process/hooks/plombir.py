@@ -283,14 +283,14 @@ def pipelines_to_judge(pipelines, sha):
 
 
 def check_pipelines(project, sha):
-    """Fails or refuses unless, on that commit, the last pipeline of each branch and trigger passed and a job ran."""
+    """Fails or refuses unless the commit's last pipelines passed or were skipped, and one of them ran a job."""
     not_passed = f"Plombir: commit {sha} has not passed"
     # ponytail: reads the whole list, which has no filter by commit; use one when the API has it.
     judged = pipelines_to_judge(get(f"{repository(project)}/pipelines?per_page=100"), sha)
     if not judged:
         raise L.Fail(f"{not_passed}, it has no pipeline yet. Try again later; "
                      "if none appears, turn CI on for the project, with a workflow that a push starts.")
-    unfinished = [pipeline for pipeline in judged if pipeline["status"] != "success"]
+    unfinished = [pipeline for pipeline in judged if pipeline["status"] not in ("success", "skipped")]
     for pipeline in sorted(unfinished, key=lambda pipeline: pipeline["status"] not in RED):
         status, link = pipeline["status"], reference(pipeline, "pipeline {id}")
         if status in RED:
@@ -300,7 +300,7 @@ def check_pipelines(project, sha):
             raise L.Fail(f"{not_passed}, the pipeline is waiting for a person's approval ({status}): {link}. "
                          "Approve it there, then try again.")
         raise L.Fail(f"{not_passed}, the pipeline has not passed yet ({status}): {link}. Try again later.")
-    try:  # a pipeline is `success` even when all its jobs were skipped
+    try:  # a pipeline can be `success` even when all its jobs were skipped
         jobs = [status for pipeline in judged for status in job_statuses(project, pipeline)]
     except L.Fail as error:
         raise L.Fail(f"{not_passed}, {error}")

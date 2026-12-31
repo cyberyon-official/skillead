@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Plombir issues, against a fake instance: python3 skills/process/hooks/test_plombir.py"""
+import itertools
 import json
 import re
 import socketserver
@@ -569,19 +570,28 @@ class Plombir(HookCase):
             *((f"skipped beside {status}", [(status, pull_request, ran), ("success", push, skipped)], want, words, 300)
               for status, want, words in (("failed", "deny", r"\bred\b"),
                                           ("waiting_approval", "error", "waiting for a person's approval"),
+                                          ("running", "error", "not passed yet"))),
+            ("status skipped alone", [("skipped", push, skipped)], "deny", no_job, 300),
+            *((f"status skipped, newer than {status}", [(status, pull_request, ran), ("skipped", push, skipped)],
+               want, words, 300)
+              for status, want, words in (("success", "pass", ""), ("failed", "deny", r"\bred\b"),
+                                          ("waiting_approval", "error", "waiting for a person's approval"),
                                           ("running", "error", "not passed yet")))]
         instance = self.instance
-        for name, pipelines, want, words, linked in cases:
-            with self.subTest(name):
+        reviewed = f"{1:040x}"
+        commands = ((["passed", "g/p", reviewed], f"passed {reviewed}", 0),
+                    (["merge", "g/p", "1", reviewed], f"merged {MERGE_SHA}", 1))
+        for (name, pipelines, want, words, linked), (command, done, writes) in itertools.product(cases, commands):
+            with self.subTest(name, command=command[0]):
                 instance.pulls, instance.pipelines = [], []
                 instance.requests.clear()
-                reviewed = self.pull(1)["head_sha"]
+                self.pull(1)
                 for status, (ref, trigger), jobs in pipelines:
                     self.pipeline(reviewed, status, ref, trigger, jobs)
-                self.expect(want, PLOMBIR, args=["merge", "g/p", "1", reviewed])
+                self.expect(want, PLOMBIR, args=command)
                 if want == "pass":
-                    self.assertEqual(self.out.strip(), f"merged {MERGE_SHA}")
-                    self.assertEqual(len(instance.writes()), 1)
+                    self.assertEqual(self.out.strip(), done)
+                    self.assertEqual(len(instance.writes()), writes)
                     continue
                 self.assertEqual(instance.writes(), [])
                 self.assertRegex(self.reason, words)
@@ -802,6 +812,8 @@ class Plombir(HookCase):
              "deny", r"\bred\b(?s:.)*pipeline=302\b"),
             ("kept one cancelled by a person", [running, waiting], [301, {300: "canceled"}], "deny", red),
             ("kept one running", [running, waiting], [301], "error", unfinished),
+            ("kept one skipped", [(*running, "push", ("skipped", "skipped")), waiting], [301, {300: "skipped"}],
+             "deny", r"\bno CI job ran\b(?s:.)*pipeline=300\b"),
             ("kept one deleted", [green, waiting], [301, {300: None}], "deny", r"\bred\b"),
             ("lot's pull request skipped after its push", [green, skipped, waiting], [302], "pass", ""),
             ("lot's pull request skipped before its push", [skipped, green, waiting], [302], "pass", ""),

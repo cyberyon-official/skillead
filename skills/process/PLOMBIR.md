@@ -62,6 +62,8 @@ the answer; none → `#<n>`.
   the link, in `deliver.md` and to the user: never passed, never red.
   Before reporting a `success`, open `pipelines/<id>`: every job `skipped` →
   "no job ran" with the link, never passed.
+  A `skipped` row is finished → "no job ran" with the link, never passed,
+  never waited for.
   A `canceled` row is judged by `skillead plombir passed <project> <commit>`,
   never red from the row alone: the loop cancels its duplicates.
   In `publish` step 7, which `close` can run too, `passed` on the certified
